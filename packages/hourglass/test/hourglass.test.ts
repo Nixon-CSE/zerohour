@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { generateSealKeys, recipientOf } from "@qorechain/qoreseal";
 import {
   anchorOf, merkleProof, merkleRoot, pkLeaf, roundKeypair, seedAt, verifyMerkle, verifySeed,
@@ -8,6 +9,8 @@ import {
 } from "../src/index.ts";
 
 const rand = (n: number) => crypto.getRandomValues(new Uint8Array(n));
+// Fixed per-centre permutation seeds for the leak-tracing tests, so CI gives the same answer on every run.
+const fixedSeed = (label: string) => new Uint8Array(createHash("sha256").update(`zerohour-test:${label}`).digest());
 
 // ---------------------------------------------------------------- chain
 test("seed chain: released seeds verify against the anchor; later seeds stay hidden", () => {
@@ -103,9 +106,12 @@ test("variants are deterministic, distinct per centre, and provably fair", () =>
   assert.ok(!isFairVariant(paper, tampered));
 });
 
+// With fresh random seeds this result is statistical. Measured over 150 random draws of 1000 centres, the
+// culprit ranked first every time, and its posterior was above 0.99 in 146 draws (lowest 0.982). Random seeds
+// made CI fail about 1 run in 40, so the seeds are fixed here.
 test("a leaked 12-letter answer key (with one typo) identifies 1 centre out of 1000", () => {
   const paper = demoPaper(180);
-  const variants = Array.from({ length: 1000 }, (_, i) => makeVariant(paper, `centre-${i}`, rand(32)));
+  const variants = Array.from({ length: 1000 }, (_, i) => makeVariant(paper, `centre-${i}`, fixedSeed(`centre-${i}`)));
   const culprit = variants[417];
   const obs: Observation[] = Array.from({ length: 12 }, (_, p) => ({ position: p, answerLetter: culprit.answerKey[p] }));
   obs[3].answerLetter = culprit.answerKey[3] === "A" ? "B" : "A"; // OCR/typo noise
@@ -116,7 +122,7 @@ test("a leaked 12-letter answer key (with one typo) identifies 1 centre out of 1
 
 test("a leaked photo of 4 questions (order + first option) identifies the centre", () => {
   const paper = demoPaper(180);
-  const variants = Array.from({ length: 1000 }, (_, i) => makeVariant(paper, `centre-${i}`, rand(32)));
+  const variants = Array.from({ length: 1000 }, (_, i) => makeVariant(paper, `centre-${i}`, fixedSeed(`centre-${i}`)));
   const culprit = variants[17];
   const obs: Observation[] = [0, 1, 2, 3].map((p) => ({
     position: p,
