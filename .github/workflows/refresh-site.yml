@@ -1,0 +1,24 @@
+# Once a day: rebuild the website from the same commit, so its build-time event snapshot stays fresh.
+# Pages show the snapshot, then read only newer blocks from the chain. The testnet adds about 60,000 blocks a day,
+# so an old snapshot means more reads and slower pages. No code changes: Vercel rebuilds the current main.
+# Needs the repository secret VERCEL_DEPLOY_HOOK (Vercel → Project → Settings → Git → Deploy Hooks, branch main).
+name: Refresh site data
+on:
+  schedule:
+    - cron: "20 0 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  rebuild:
+    name: Rebuild the website on Vercel
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Trigger the Vercel deploy hook
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "VERCEL_DEPLOY_HOOK is not set; nothing to do"; exit 0; fi
+          curl -fsS -X POST "$HOOK" -o /dev/null -w "deploy hook answered %{http_code}\n"

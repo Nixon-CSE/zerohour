@@ -1,6 +1,7 @@
 # ZeroHour
 
 [![CI](https://github.com/Nixon-CSE/zerohour/actions/workflows/ci.yml/badge.svg)](https://github.com/Nixon-CSE/zerohour/actions/workflows/ci.yml)
+[![Keyper liveness](https://github.com/Nixon-CSE/zerohour/actions/workflows/liveness.yml/badge.svg)](https://github.com/Nixon-CSE/zerohour/actions/workflows/liveness.yml)
 [![Built on QoreChain](https://build.qorechain.io/badge/zerohour.svg)](https://build.qorechain.io/p/zerohour)
 
 **Exam papers that no printer, courier or exam centre can open before the bell.**
@@ -109,6 +110,10 @@ The explorer does not verify source, so the exact build is pinned in the repo: [
   evidence the contract can check; the bond only catches leaked *seeds*. Reading early still needs the
   threshold of keypers **and** a centre's key, and a paper leaked through a centre carries that centre's order.
   Independent keypers are the real defence; today all three are run by us.
+- **One host.** All three keypers run as separate systemd services on one cloud VM (Azure, India South Central). It
+  restarts them on failure and at boot, and a scheduled job checks the chain every 30 minutes
+  ([Keyper liveness](https://github.com/Nixon-CSE/zerohour/actions/workflows/liveness.yml)) and alerts the maintainer if a bell is missed.
+  If that VM goes down, bells wait until it is back; nothing opens early.
 - **Testnet scale.** Bonds are 1 test QOR; two real centres plus a judges' centre; 998 of the 1,000 traced
   centres are simulated.
 

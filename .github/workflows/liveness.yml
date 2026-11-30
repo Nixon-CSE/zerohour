@@ -1,0 +1,24 @@
+# Every 30 minutes: are the keypers releasing on schedule, funded and bonded, and is the website up?
+# Reads QoreChain testnet only (no secrets). A failed run emails the maintainer; each run's table is in its summary.
+name: Keyper liveness
+on:
+  schedule:
+    - cron: "8,38 * * * *" # a few minutes after the :05 and :35 beacon bells
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: liveness
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Keypers live on testnet
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: .github/scripts }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node .github/scripts/liveness.mjs
