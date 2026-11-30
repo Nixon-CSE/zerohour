@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { sealKeysFromSeed, verifyRecipientCard, type RecipientCard } from "@qorechain/qoreseal";
 import { bytesToHex, hexToBytes, k256, openPaper, pkLeaf, sealPaper, verifyMerkle, type SealedPaper } from "@zerohour/hourglass";
 import { decodeAbiParameters, encodeFunctionData, parseAbi, type Hex } from "viem";
+import { keyperLabel } from "@/lib/names";
 import { Bubbles, Hash, Verdict, ago, span, useAsync, useChainNow, utc } from "@/components/zh";
 import { Button } from "@/components/ui/button";
 import { CURRENT, client, keyperRecord, type KeyperRecord } from "@/lib/chain";
@@ -173,6 +174,10 @@ function CapsuleCard({ c, now, onRemove }: { c: Capsule; now: number; onRemove: 
   const [out, setOut] = useState<{ text?: string; ms?: number; err?: string }>({});
   const [link, setLink] = useState("");
   const keyId = `capsule-key-${c.sealed.ct.slice(2, 14)}`; // unique even for two capsules sealed to the same bell
+  // A "Still locked" answer from before the bell must not linger next to seeds that have since arrived.
+  useEffect(() => {
+    if (have >= c.threshold) setOut((o) => (o.err?.startsWith("Still locked") ? {} : o));
+  }, [have, c.threshold]);
 
   const open = async () => {
     setOut({});
@@ -205,7 +210,7 @@ function CapsuleCard({ c, now, onRemove }: { c: Capsule; now: number; onRemove: 
       <div className={`state ${have >= c.threshold ? "free" : "shut"}`} style={{ fontWeight: 700 }} role="status">
         {before ? `Locked: the bell is in ${span(bellAt - now)}` : seeds.error && have < c.threshold ? "Bell passed. Could not read the keypers' seeds from QoreChain just now (RPC busy); retrying every 15 seconds." : seeds.loading && !seeds.data ? "Bell passed. Reading the keypers' seeds from QoreChain…" : have >= c.threshold ? `Bell passed: ${have} of ${c.keypers.length} keyper seeds are on chain and check out against their anchors` : `Bell passed, waiting for keypers: ${have} of ${c.threshold} seeds on chain`}
       </div>
-      <Bubbles items={c.keypers.map((k, i) => ({ label: `K${i + 1}`, on: !!seeds.data?.[k], note: seeds.data?.[k] ? bytesToHex(seeds.data[k]).slice(0, 8) + "…" : "sealed" }))} />
+      <Bubbles items={c.keypers.map((k) => ({ label: keyperLabel(k), on: !!seeds.data?.[k], note: seeds.data?.[k] ? bytesToHex(seeds.data[k]).slice(0, 8) + "…" : "sealed" }))} />
       <div className="field" style={{ margin: 0 }}>
         <label htmlFor={keyId}>Recipient decryption key</label>
         {judge.data?.decryptionKey && c.recipient.name === "centre-judges" && <p className="small" style={{ margin: 0 }}><button type="button" className="underline font-semibold" onClick={() => setKey(judge.data!.decryptionKey)}>Use the judges&apos; key</button> (public on purpose)</p>}

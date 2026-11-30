@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Hash, ago, useAsync, useChainNow } from "@/components/zh";
 import { registryState } from "@/lib/overview";
+import { keyperLabel } from "@/lib/names";
 import { eq } from "@/lib/exam";
 
 const RULES = [
@@ -12,6 +13,34 @@ const RULES = [
   ["Always on time", "Your daemon watches for exams that list you and posts each round the moment it is due. Missing the bell does not lose your bond, but it weakens the exam."],
   ["Keep one secret", "Your whole duty is a single 32-byte value, the top of your seed chain. Every round's seed and ML-KEM key is derived from it."],
 ];
+
+type Reg = Awaited<ReturnType<typeof registryState>>;
+
+function KeyperTable({ rows, reg, now, loading }: { rows: Reg["keypers"]; reg?: Reg; now: number; loading: boolean }) {
+  return (
+    <div className="scroll">
+      <table className="sheet">
+        <thead><tr><th>Keyper</th><th>Bond</th><th>Seeds public up to</th><th>Releases</th><th>Last release</th><th>Status</th></tr></thead>
+        <tbody>
+          {rows.map((k) => {
+            const mine = reg!.releases.filter((r) => eq(r.keyper, k.address) && eq(r.registry, k.registry));
+            return (
+              <tr key={k.registry + k.address}>
+                <td><b>{keyperLabel(k.address)}</b> <Hash v={k.address} kind="addr" /></td>
+                <td>{formatEther(k.bond)} QOR</td>
+                <td>{k.nextRound ? `round ${k.nextRound - 1}` : "none yet"}<br /><span className="muted small">of {k.maxRound}, {k.roundSeconds} s rounds</span></td>
+                <td>{mine.length}</td>
+                <td>{mine[0] ? `${ago(now - mine[0].time)} ago` : "never"}{mine[0]?.via === "agent" && <><br /><span className="muted small">via agent key</span></>}</td>
+                <td>{k.slashed ? <Badge variant="destructive">Slashed</Badge> : !k.registered ? <Badge variant="secondary">Withdrawn</Badge> : k.exitAt ? <Badge variant="secondary">Exiting</Badge> : <Badge className="bg-[var(--pen-tint)] text-[var(--pen)]">Bonded</Badge>} <span className="muted small">v{k.v}</span></td>
+              </tr>
+            );
+          })}
+          {loading && <tr><td colSpan={6} className="pending">Reading HourglassRegistry…</td></tr>}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 export default function Keypers() {
   const reg = useAsync(() => registryState());
@@ -29,27 +58,10 @@ export default function Keypers() {
 
       <section>
         <h2>Bonded now</h2>
-        <div className="scroll">
-          <table className="sheet">
-            <thead><tr><th>Keyper</th><th>Bond</th><th>Seeds public up to</th><th>Releases</th><th>Last release</th><th>Status</th></tr></thead>
-            <tbody>
-              {(reg.data?.keypers ?? []).map((k) => {
-                const mine = reg.data!.releases.filter((r) => eq(r.keyper, k.address) && eq(r.registry, k.registry));
-                return (
-                  <tr key={k.registry + k.address}>
-                    <td><Hash v={k.address} kind="addr" /></td>
-                    <td>{formatEther(k.bond)} QOR</td>
-                    <td>{k.nextRound ? `round ${k.nextRound - 1}` : "none yet"}<br /><span className="muted small">of {k.maxRound}, {k.roundSeconds} s rounds</span></td>
-                    <td>{mine.length}</td>
-                    <td>{mine[0] ? `${ago(now - mine[0].time)} ago` : "never"}</td>
-                    <td>{k.slashed ? <Badge variant="destructive">Slashed</Badge> : !k.registered ? <Badge variant="secondary">Withdrawn</Badge> : k.exitAt ? <Badge variant="secondary">Exiting</Badge> : <Badge className="bg-[var(--pen-tint)] text-[var(--pen)]">Bonded</Badge>} <span className="muted small">v{k.v}</span></td>
-                  </tr>
-                );
-              })}
-              {reg.loading && <tr><td colSpan={6} className="pending">Reading HourglassRegistry…</td></tr>}
-            </tbody>
-          </table>
-        </div>
+        <KeyperTable rows={(reg.data?.keypers ?? []).filter((k) => k.registered && !k.slashed && !k.exitAt)} reg={reg.data} now={now} loading={reg.loading} />
+        <h3 className="mt-8">Retired</h3>
+        <p className="muted small">Keypers that were slashed for a leaked seed, or that withdrew their bond (including the first contract generation, v1). They can never release again.</p>
+        <KeyperTable rows={(reg.data?.keypers ?? []).filter((k) => !(k.registered && !k.slashed && !k.exitAt))} reg={reg.data} now={now} loading={reg.loading} />
         <p className="small mt-4"><Link href="/ledger/">Every release, with timing checks</Link></p>
       </section>
 

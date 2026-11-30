@@ -5,8 +5,8 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { sealKeysFromSeed } from "@qorechain/qoreseal";
 import { bytesToHex, hexToBytes, k256, makeVariant, openPaper, type Paper } from "@zerohour/hourglass";
 import type { Hex } from "viem";
-import { Bubbles, Hash, Verdict, span, useAsync, useChainNow, utc } from "@/components/zh";
-import { centreLabel, examTitle } from "@/lib/names";
+import { Bubbles, Hash, LoadError, span, useAsync, useChainNow, utc, Verdict } from "@/components/zh";
+import { centreLabel, examTitle, keyperLabel } from "@/lib/names";
 import { Button } from "@/components/ui/button";
 import { chainSeed, eq, loadExam, publicFile, sealedFor, type ExamView, type Reveal } from "@/lib/exam";
 
@@ -117,7 +117,7 @@ function Console({ v, centre }: { v: ExamView; centre: Hex }) {
           <h3>Lock 1: the bell</h3>
           <p className="small muted">Needs {v.onchain.threshold} of {v.keypers.length} keyper seeds for round {round}. Seeds are public once posted, so anyone can open this lock after the bell.</p>
           <div className={`state ${timeOpen ? "free" : "shut"}`}>{timeOpen ? `Open: ${have} of ${v.keypers.length} seeds posted and checked against each keyper's anchor` : before ? `Locked until ${utc(v.unlockAt)}` : `Waiting: ${have} of ${v.onchain.threshold} seeds posted`}</div>
-          <Bubbles items={v.keypers.map((k, i) => ({ label: `K${i + 1}`, on: !!seeds.data?.[k.address], note: seeds.data?.[k.address] ? bytesToHex(seeds.data[k.address]).slice(0, 8) + "…" : "sealed" }))} />
+          <Bubbles items={v.keypers.map((k) => ({ label: keyperLabel(k.address), on: !!seeds.data?.[k.address], note: seeds.data?.[k.address] ? bytesToHex(seeds.data[k.address]).slice(0, 8) + "…" : "sealed" }))} />
         </div>
         <div className="lock">
           <h3>Lock 2: this centre&apos;s key</h3>
@@ -165,7 +165,7 @@ function Inner() {
   const ok = id && /^0x[0-9a-fA-F]{64}$/.test(id) && centre && /^0x[0-9a-fA-F]{40}$/.test(centre);
   const s = useAsync(async () => (ok ? loadExam(id as Hex) : null), [id]);
   if (!ok) return <p>Open a centre from its <Link href="/">exam page</Link>.</p>;
-  if (s.error) return <p className="err">Could not read this exam from QoreChain testnet ({s.error}). The testnet RPC may be down; reload in a minute.</p>;
+  if (s.error) return <LoadError what="this exam" error={s.error} retry={s.retry} />;
   if (!s.data) return <p className="pending">Reading the exam from QoreChain…</p>;
   return <Console v={s.data} centre={centre as Hex} />;
 }

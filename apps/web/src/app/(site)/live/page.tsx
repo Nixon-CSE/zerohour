@@ -1,10 +1,10 @@
 "use client";
 import Link from "next/link";
 import { formatEther } from "viem";
-import { Bubbles, Hash, ago, hms, span, useAsync, useChainNow, utc } from "@/components/zh";
+import { ago, Bubbles, Hash, hms, LoadError, span, useAsync, useChainNow, utc } from "@/components/zh";
 import { allExams, registryState, revealOf, type ExamSummary, type Release } from "@/lib/overview";
 import { eq } from "@/lib/exam";
-import { examTitle } from "@/lib/names";
+import { examTitle, keyperLabel } from "@/lib/names";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -15,7 +15,7 @@ function Bell({ exam, releases }: { exam: ExamSummary; releases: Release[] }) {
   const items = exam.keypers.map((k, i) => {
     const r = revealOf(releases, k.address, exam.round, k.registry);
     const on = exam.round < k.nextRound;
-    return { label: `K${i + 1}`, on, bad: k.slashed, note: k.slashed ? "slashed" : on && r ? `+${r.time - exam.unlockAt} s` : on ? "released" : "sealed" };
+    return { label: keyperLabel(k.address), on, bad: k.slashed, note: k.slashed ? "slashed" : on && r ? `+${r.time - exam.unlockAt} s` : on ? "released" : "sealed" };
   });
   const done = items.filter((b) => b.on).length;
   return (
@@ -45,6 +45,25 @@ function Bell({ exam, releases }: { exam: ExamSummary; releases: Release[] }) {
   );
 }
 
+// The v2 keypers' shared clock; keypers #2 and #3 release every third round (every 15 minutes) as a public bell.
+const CLOCK = { genesis: 1795179900, roundSeconds: 300, beaconEvery: 3 };
+
+function NextPublicBell({ now, lastExam }: { now: number; lastExam: number }) {
+  const cur = Math.floor((now - CLOCK.genesis) / CLOCK.roundSeconds);
+  let r = cur + 1;
+  while (r % CLOCK.beaconEvery) r++;
+  const at = CLOCK.genesis + r * CLOCK.roundSeconds;
+  return (
+    <div className="card" style={{ marginTop: 20 }} role="status">
+      <p style={{ margin: 0 }}>
+        <b>No exam is scheduled right now.</b> The last exam bell, shown below, rang {span(now - lastExam)} ago. Keypers #2 and #3
+        also ring a public bell every 15 minutes: the next one is round {r} at <b>{utc(at)}</b>, in <b>{span(Math.max(0, at - now))}</b>.{" "}
+        <Link href="/seal/">Seal a message to it and watch it open →</Link>
+      </p>
+    </div>
+  );
+}
+
 export default function Live() {
   const exams = useAsync(allExams);
   const reg = useAsync(() => registryState());
@@ -57,7 +76,8 @@ export default function Live() {
       <h1>Live bell</h1>
       <p className="lead" style={{ marginTop: 14 }}>The next exam bell, read from QoreChain as you watch. A bubble fills when that keyper&apos;s seed is public.</p>
 
-      {exams.error && <p className="err">Could not read exams from QoreChain: {exams.error}</p>}
+      {exams.error && <LoadError what="the exams" error={exams.error} retry={exams.retry} />}
+      {featured && featured.unlocked && <NextPublicBell now={now} lastExam={featured.unlockAt} />}
       {featured && reg.data ? <Bell exam={featured} releases={reg.data.releases} /> : !exams.error && <p className="pending" style={{ marginTop: 40 }}>Reading the chain…</p>}
 
       <section aria-labelledby="exams">

@@ -2,17 +2,44 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { addrUrl, chainHead, short, txUrl } from "@/lib/chain";
 
-/** Load once on mount; `deps` reloads. */
-export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = []) {
+/**
+ * Load once on mount; `deps` reloads. A failed load is retried twice (after 2 s, then 4 s) before the error is
+ * shown, because the testnet RPC occasionally rejects one request; `retry()` loads again on demand.
+ */
+export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = [], retries = 2) {
   const [s, set] = useState<{ data?: T; error?: string; loading: boolean }>({ loading: true });
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
-    set((p) => ({ ...p, loading: true }));
-    fn().then((data) => live && set({ data, loading: false }), (e) => live && set({ error: String(e?.shortMessage ?? e?.message ?? e), loading: false }));
+    set((p) => ({ ...p, loading: true, error: undefined }));
+    (async () => {
+      for (let i = 0; ; i++) {
+        try {
+          const data = await fn();
+          if (live) set({ data, loading: false });
+          return;
+        } catch (e: any) {
+          if (!live) return;
+          if (i >= retries) return set({ error: String(e?.shortMessage ?? e?.message ?? e), loading: false });
+          await new Promise((r) => setTimeout(r, 2000 * (i + 1)));
+          if (!live) return;
+        }
+      }
+    })();
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
-  return s;
+  }, [...deps, attempt]);
+  return { ...s, retry: () => setAttempt((a) => a + 1) };
+}
+
+/** An error line with a Retry button, for chain reads that failed after the automatic retries. */
+export function LoadError({ what, error, retry }: { what: string; error: string; retry: () => void }) {
+  return (
+    <p className="err" role="alert">
+      Could not read {what} from QoreChain testnet ({error}). The testnet RPC may be busy.{" "}
+      <button type="button" className="underline font-semibold" onClick={retry}>Retry</button>
+    </p>
+  );
 }
 
 /** False during the static prerender and the first client render, so time-based text never mismatches. */

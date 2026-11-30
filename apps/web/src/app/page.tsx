@@ -1,5 +1,4 @@
 "use client";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, Lock, KeyRound, Timer } from "lucide-react";
@@ -9,13 +8,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { OmrField } from "@/components/OmrField";
+import { SafeScene } from "@/components/hero/SafeScene";
 import { span, useAsync, useChainNow, useHead, useMounted } from "@/components/zh";
 import { allExams, registryState } from "@/lib/overview";
 import { addrUrl, txUrl } from "@/lib/chain";
 import { publicFile, type Reveal } from "@/lib/exam";
 import { centreLabel } from "@/lib/names";
 
-const Scene = dynamic(() => import("@/components/hero/HourglassScene"), { ssr: false, loading: () => <div className="scene-wait" aria-hidden /> });
 
 const DEMO = "0xe54bb5d08c756ff06bdeb69145566653781d71644beecc8c0c47e3abd6b2b1ed";
 // The v2 Public exam and its judges' centre, whose decryption key is public on purpose: anyone can open a real paper.
@@ -61,24 +60,25 @@ function Hero() {
           </p>
           <div className="hero-cta">
             <Button asChild size="xl" className="bg-[#c92d62] text-white hover:bg-[#b0264f]">
-              <Link href="/live/">Watch the live bell</Link>
+              <Link href={`/open/?id=${PUBLIC_EXAM}&centre=${JUDGES_CENTRE}`}>Open a real sealed paper</Link>
             </Button>
             <Button asChild size="xl" variant="outline" className="border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white">
-              <Link href="/how/">See how it works</Link>
+              <Link href="/seal/">Seal a message to the next bell</Link>
             </Button>
             <Button asChild size="xl" variant="outline" className="border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white">
-              <Link href="/seal/">Seal a message yourself</Link>
+              <Link href="/cheat/">Try to cheat</Link>
             </Button>
           </div>
           <dl className="chips" aria-label="Live from QoreChain">
             <div><dt>Block</dt><dd>{head ? head.block.toLocaleString() : "…"}</dd></div>
             <div><dt>Round {mounted ? round : "…"} ends in</dt><dd>{mounted ? span(k0.roundSeconds - into) : "…"}</dd></div>
             <div><dt>Keypers bonded</dt><dd>{reg.data ? reg.data.keypers.filter((k) => k.registered && !k.slashed && !k.exitAt).length : "…"}</dd></div>
-            <div><dt>Seeds posted early</dt><dd className={early ? "text-[#ff8a8a]" : ""}>{early ?? "…"}</dd></div>
+            <div><dt>Seeds posted on chain early</dt><dd className={early ? "text-[#ff8a8a]" : ""}>{early ?? "…"}</dd></div>
+            <div><dt>Caught leaking (slashed)</dt><dd>{reg.data ? reg.data.slashes.length : "…"}</dd></div>
           </dl>
         </div>
         <figure className="hero-scene">
-          {sceneReady ? <Scene progress={progress} released={released} still={still} /> : <div className="scene-wait" aria-hidden />}
+          {sceneReady ? <SafeScene progress={progress} released={released} still={still} /> : <div className="scene-wait" aria-hidden />}
           <figcaption>
             The sand is the current 5-minute keyper round on chain time. The orbs are the keypers of the latest exam, solid once their seed is public.
           </figcaption>

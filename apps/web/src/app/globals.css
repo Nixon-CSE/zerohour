@@ -333,10 +333,11 @@ footer { border-top: 1px solid var(--rule); padding: 22px 0 40px; font-size: 13p
 .hero-scene { margin: 0; height: min(640px, 72vh); position: relative; }
 .hero-scene figcaption { position: absolute; bottom: 0; right: 0; max-width: 34ch; font-size: 12.5px; color: rgba(255,255,255,0.55); text-align: right; }
 .scene-wait { width: 100%; height: 100%; }
+.scene-static { display: block; height: 100%; max-height: 560px; width: auto; max-width: 70%; margin: 0 auto; color: rgba(255, 255, 255, 0.85); }
 @media (max-width: 900px) {
   .hero { padding-top: 100px; }
   .hero-grid { grid-template-columns: 1fr; min-height: 0; }
-  .hero-scene { height: 420px; order: -1; margin-bottom: -20px; }
+  .hero-scene { height: 300px; margin-top: 8px; } /* below the headline and buttons, so a judge sees them first */
   .hero-scene figcaption { display: none; }
 }
 

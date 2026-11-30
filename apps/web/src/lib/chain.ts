@@ -156,7 +156,11 @@ export async function chainHead() {
 }
 
 export function blockTime(n: bigint): Promise<number> {
-  if (!blockTimes.has(n)) blockTimes.set(n, client.getBlock({ blockNumber: n }).then((b) => Number(b.timestamp)));
+  if (!blockTimes.has(n)) {
+    const p = client.getBlock({ blockNumber: n }).then((b) => Number(b.timestamp));
+    p.catch(() => blockTimes.delete(n)); // never cache a failure: a retry must ask again
+    blockTimes.set(n, p);
+  }
   return blockTimes.get(n)!;
 }
 

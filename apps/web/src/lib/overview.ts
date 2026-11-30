@@ -1,6 +1,6 @@
 /** Chain-wide views: every exam on ZeroHourExam, every keyper and every seed release on the registry. */
 import { hexToBytes, verifySeed } from "@zerohour/hourglass";
-import { decodeEventLog, type Hex } from "viem";
+import { decodeEventLog, decodeFunctionData, parseAbi, type Hex } from "viem";
 import { DEPLOYMENTS, EV, blockTime, client, examAbi, keyperRecord, registryAbi, roundTime, scanLogs, type Deployment, type KeyperRecord } from "./chain";
 import { bech32ToEvm } from "./capsule";
 import { eq, examIndex } from "./exam";
@@ -62,13 +62,47 @@ async function oneRegistry(dep: Deployment) {
   const head = await client.getBlockNumber();
   for (const k of keypers) {
     const logged = releases.filter((r) => eq(r.keyper, k.address)).reduce((m, r) => Math.max(m, r.round), -1);
-    releases.push(...(await agentReleases(k, dep, logged, head).catch(() => [])));
+    const viaRest = await agentReleasesViaRest(k, dep, logged).catch(() => null);
+    releases.push(...(viaRest ?? (await agentReleases(k, dep, logged, head).catch(() => []))));
   }
   await Promise.all([...releases, ...slashes].filter((r) => !r.time).map(async (r) => (r.time = await blockTime(r.block))));
   return { keypers, releases, slashes };
 }
 
 const REST = "https://api-testnet.qore.host";
+/** Keypers that release through a smart-account agent key, and the relayer account that submits for them. */
+const AGENT_RELAYERS: Record<string, string> = {
+  "0x104c6d4f856f0e3cbc5c92474bf18ae19b882bc1": "qor1xmvmg6lsyv9umazuxs89kv7t9ddx685hgj59hq",
+};
+const releaseAbi = parseAbi(["function release(address keyper, uint32 round, bytes32 seed)"]);
+const b64hex = (b: string) => `0x${Array.from(atob(b), (c) => c.charCodeAt(0).toString(16).padStart(2, "0")).join("")}` as Hex;
+
+/**
+ * Fast path: one REST query for the relayer's transactions. A release counts only if the transaction succeeded
+ * (code 0, no abstractaccount_execution_failed event), called `release` on this registry from this keyper's account,
+ * and its seed hashes down to the keyper's on-chain anchor. Returns null if REST is unreachable (use the slow path).
+ */
+async function agentReleasesViaRest(k: KeyperRecord, dep: Deployment, lastLogged: number): Promise<Release[] | null> {
+  const relayer = AGENT_RELAYERS[k.address.toLowerCase()];
+  if (!relayer) return k.nextRound - 1 > lastLogged ? null : [];
+  const q = encodeURIComponent(`message.sender='${relayer}'`);
+  const r = await fetch(`${REST}/cosmos/tx/v1beta1/txs?query=${q}&order_by=ORDER_BY_DESC&pagination.limit=100`).then((x) => x.json());
+  if (!Array.isArray(r?.tx_responses)) return null;
+  const out: Release[] = [];
+  for (const t of r.tx_responses) {
+    if (t.code !== 0 || (t.events ?? []).some((e: { type: string }) => e.type === "abstractaccount_execution_failed")) continue;
+    for (const m of t.tx?.body?.messages ?? []) {
+      if (!m["@type"]?.endsWith("MsgExecuteEVM") || !eq(m.to ?? "", k.registry) || !m.account || !eq(bech32ToEvm(m.account), k.address) || !m.data) continue;
+      const { functionName, args } = decodeFunctionData({ abi: releaseAbi, data: b64hex(m.data) });
+      if (functionName !== "release" || !eq(args[0], k.address) || args[1] <= lastLogged) continue;
+      const round = args[1];
+      const verified = verifySeed(hexToBytes(args[2]), round, hexToBytes(k.anchor));
+      if (!verified) continue;
+      out.push({ keyper: k.address, registry: k.registry, v: dep.v, round, seed: args[2], block: BigInt(t.height), time: Math.floor(Date.parse(t.timestamp) / 1000), via: "agent", tx: t.txhash as Hex, unlockAt: roundTime(k, round), verified });
+    }
+  }
+  return out;
+}
 const nextRoundAt = async (k: KeyperRecord, block: bigint) =>
   (await client.readContract({ address: k.registry, abi: registryAbi, functionName: "keypers", args: [k.address], blockNumber: block }))[5];
 

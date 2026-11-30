@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { formatEther } from "viem";
 import { Badge } from "@/components/ui/badge";
-import { Hash, ago, useAsync, useChainNow, utc } from "@/components/zh";
+import { ago, Hash, LoadError, useAsync, useChainNow, utc } from "@/components/zh";
 import { registryState } from "@/lib/overview";
 
 export default function Ledger() {
@@ -28,7 +28,7 @@ export default function Ledger() {
         so this page finds them from the registry&apos;s state instead: the block where the keyper&apos;s next round changed,
         the seed stored for that round, and the native transaction in that block.
       </p>
-      {reg.error && <p className="err">Could not read the registry: {reg.error}</p>}
+      {reg.error && <LoadError what="the registry" error={reg.error} retry={reg.retry} />}
       {reg.data && (
         <div className="stat-row" aria-label="Summary">
           <div><b>{all.length}</b><span>seeds posted</span></div>

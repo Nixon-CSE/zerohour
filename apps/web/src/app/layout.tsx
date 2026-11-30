@@ -14,7 +14,7 @@ const DESC = "Exam papers that nobody can open before the bell. A post-quantum t
 
 export const metadata: Metadata = {
   ...(SITE ? { metadataBase: new URL(SITE) } : {}),
-  title: { default: "ZeroHour: exam papers nobody can open before the bell", template: "%s" },
+  title: { default: "ZeroHour: exam papers no printer, courier or exam centre can open before the bell", template: "%s · ZeroHour" },
   description: DESC,
   openGraph: { title: "ZeroHour", description: DESC, type: "website", images: [{ url: "/og.png", width: 1920, height: 1080, alt: "ZeroHour" }] },
   twitter: { card: "summary_large_image", title: "ZeroHour", description: DESC, images: ["/og.png"] },

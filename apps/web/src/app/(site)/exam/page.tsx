@@ -7,8 +7,8 @@ import type { Hex } from "viem";
 import { ArrowRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { centreLabel, examTitle } from "@/lib/names";
-import { Bubbles, Hash, Verdict, hms, span, useAsync, useChainNow, utc } from "@/components/zh";
+import { centreLabel, examTitle, keyperLabel } from "@/lib/names";
+import { Bubbles, Hash, hms, LoadError, span, useAsync, useChainNow, utc, Verdict } from "@/components/zh";
 import { eq, loadExam, publicFile, publicText, sealedFor, verifyFairness, type ExamView, type TimelineEntry } from "@/lib/exam";
 
 const describe = (t: TimelineEntry, v: ExamView) => {
@@ -138,14 +138,14 @@ function Fairness({ v }: { v: ExamView }) {
 function Exam({ id }: { id: Hex }) {
   const s = useAsync(() => loadExam(id), [id]);
   const now = useChainNow();
-  if (s.error) return <p className="err">Could not read exam {id.slice(0, 10)} from QoreChain testnet ({s.error}). The testnet RPC may be down; reload in a minute.</p>;
+  if (s.error) return <LoadError what={`exam ${id.slice(0, 10)}`} error={s.error} retry={s.retry} />;
   const v = s.data;
   if (!v) return <p className="pending">Reading exam {id.slice(0, 10)} from QoreChain…</p>;
   const round = v.activeRound;
   const bubbles = v.keypers.map((k, i) => {
     const rel = v.timeline.find((t) => t.kind === "release" && eq(t.args.keyper, k.address) && Number(t.args.round) >= round);
     const on = round < k.nextRound;
-    return { label: `K${i + 1}`, on, bad: k.slashed, note: k.slashed ? "slashed" : on && rel?.time ? `+${rel.time - v.unlockAt} s` : on ? "released" : "sealed" };
+    return { label: keyperLabel(k.address), on, bad: k.slashed, note: k.slashed ? "slashed" : on && rel?.time ? `+${rel.time - v.unlockAt} s` : on ? "released" : "sealed" };
   });
   const before = !v.unlocked && now < v.unlockAt;
   // After the bell the page leads with the outcome, not a clock of a moment that has passed.
@@ -155,6 +155,11 @@ function Exam({ id }: { id: Hex }) {
     <>
       <h1>{examTitle(v.manifest?.exam, v.id)}</h1>
       <p className="muted" style={{ marginTop: 10 }}>{v.onchain.revealed ? <Badge className="mr-2 bg-[var(--pen-tint)] text-[var(--pen)]">Fairness proven</Badge> : null}<Hash v={v.id} n={10} /> by board <Hash v={v.onchain.board} kind="addr" n={4} /></p>
+      {STORIES[v.id.slice(0, 10).toLowerCase()] && (
+        <div className="card" style={{ marginTop: 16 }} role="note" aria-label="What this exam shows">
+          <p style={{ margin: 0 }}><b>What this exam shows.</b> {STORIES[v.id.slice(0, 10).toLowerCase()]}</p>
+        </div>
+      )}
 
       <div className="bell">
         <div className="when">{v.onchain.usingBackup ? "Backup paper B" : "Paper A"}, round {round}, bell at {utc(v.unlockAt)}</div>
@@ -162,7 +167,7 @@ function Exam({ id }: { id: Hex }) {
           <div className={`clock ${before ? "" : "open"}`} role={before ? "timer" : undefined}>{before ? span(v.unlockAt - now) : <>{hms(v.unlockAt)}<small>UTC</small></>}</div>
         ) : (
           <dl className="outcome" aria-label="Outcome">
-            <div><dt>Opened at the bell</dt><dd>{hms(v.unlockAt)} <small>UTC</small></dd></div>
+            <div><dt>Unlocked at the bell</dt><dd>{hms(v.unlockAt)} <small>UTC</small></dd></div>
             <div><dt>First seed on chain</dt><dd>{delays.length ? `+${Math.min(...delays)} s` : "—"}</dd></div>
             <div><dt>Centres opened</dt><dd>{opened} of {v.centres.length}</dd></div>
             <div><dt>Fairness</dt><dd className={v.onchain.revealed ? "ok" : "muted"}>{v.onchain.revealed ? "Proven" : "Not revealed yet"}</dd></div>
@@ -200,6 +205,15 @@ function Inner() {
   if (!id || !/^0x[0-9a-fA-F]{64}$/.test(id)) return <p>Pick an exam from the <Link href="/">bell page</Link>.</p>;
   return <Exam id={id as Hex} />;
 }
+
+/** One-paragraph stories for the real runs a judge is pointed at (README "Real runs on testnet"). */
+const STORIES: Record<string, string> = {
+  "0x53cf9dc2": "The first exam on the audited v2 contracts. Three bonded keypers posted their seeds 12–13 s after the bell, three centres opened their copies and filed signed receipts, and every receipt matches the copy rebuilt from the board's public fairness reveal. The judges' centre key is public: open it yourself below.",
+  "0x6be0830d": "Bribery. Keyper K4 sold its seed 16 minutes before the bell. One seed opened nothing (1 of 2 needed). A whistleblower proved on chain that the seed was known early, and the contract slashed K4's bond: half to the whistleblower, half burned. K4 is marked slashed below; the other two keypers opened the exam on time.",
+  "0x4da31f81": "A leak before the bell. A photo of paper A surfaced in the setters' own question order, so the Leak Hunter accused no centre. The board retired paper A in one signed transaction 14 minutes before its bell, and every centre opened the pre-sealed backup paper B at B's own bell. Scroll to the backup card for the evidence hash.",
+  "0x7bc70985": "An outside keyper. The third keyper only ever gave the board its public round keys with Merkle proofs, each checked against the root it committed on chain. All three released 7–11 s after the bell. That keyper is a test account we run ourselves; no other team has joined yet.",
+  "0x74c361d3": "A liveness failure, kept on purpose. The one laptop running all three keypers fell asleep, so every seed was posted 6 minutes after the bell. The lock held, but the paper was late: the reason the keypers now run as always-on services.",
+};
 
 export default function Page() {
   return <Suspense fallback={<p className="pending">Loading…</p>}><Inner /></Suspense>;
