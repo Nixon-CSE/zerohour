@@ -348,6 +348,14 @@ const commands: Record<string, (a: string[]) => Promise<void>> = {
     const head = await pub.getBlock();
     const roundA = currentRound(recs[0], Number(head.timestamp)) + Math.max(2, Math.ceil((minutes * 60) / recs[0].roundSeconds));
     const roundB = roundA + Math.max(1, numOpt(args, "--gap", 2));
+    // A keyper that has withdrawn is no longer registered, so a seed it sells can no longer be slashed. The registry
+    // (v2) does not stop a listed keyper from exiting, so the board refuses keypers already exiting and keeps the
+    // last bell inside the exit delay: a keyper that requests exit after this exam is created cannot withdraw before it.
+    const exitDelay = Number(await pub.readContract({ address: contracts.hourglass, abi: parseAbi(["function exitDelay() view returns (uint256)"]), functionName: "exitDelay" }));
+    recs.forEach((r, i) => { if (Number(r.exitAt) !== 0) throw new Error(`keyper #${i + 1} has requested exit; its seeds would stop being slashable once it withdraws`); });
+    if (roundTime(recs[0], roundB) >= Number(head.timestamp) + exitDelay) {
+      throw new Error(`the last bell must be within the registry's exit delay (${exitDelay / 3600} h) so every keyper stays slashable until the bell`);
+    }
     say(`exam rounds: A=${roundA} (${new Date(roundTime(recs[0], roundA) * 1000).toISOString()}), B=${roundB} (${new Date(roundTime(recs[0], roundB) * 1000).toISOString()})`);
 
     const roundKeys: Record<number, { keyper: string; publicKey: Uint8Array }[]> = { [roundA]: [], [roundB]: [] };
