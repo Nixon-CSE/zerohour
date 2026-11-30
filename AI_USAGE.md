@@ -1,6 +1,6 @@
 # AI usage
 
-ZeroHour was built in two days by one developer working with an AI coding agent, and it ships
+ZeroHour was built from 15 to 30 November by one developer working with an AI coding agent, and it ships
 an AI agent of its own. This file documents both: the workflow, the work the AI generated, and
 what the human did. Every claim below points at a commit, a transaction or a test you can check.
 
@@ -8,9 +8,9 @@ what the human did. Every claim below points at a commit, a transaction or a tes
 |---|---|
 | Agent | Claude Code (CLI), running Claude Opus 5.5, with Claude Fable 5.2 for part of the session |
 | Agent tools | Shell, file editing, a headless browser (Playwright MCP) for visual and live-data checks, the Vercel MCP, the shadcn CLI, web research |
-| Span | From 15 Nov 18:13 UTC, one commit per logical change (`git log`) |
-| Code | about 5,900 lines: contracts 1,050 · hourglass 446 · keyper 698 · demo 893 · web 2,557 (excluding generated shadcn components) |
-| Tests | 31 Foundry (incl. 7 audit regressions) · 10 hourglass · 9 keyper · 8 Leak Hunter, all passing |
+| Span | From 15 Nov 12:43 UTC (18:13 IST), one commit per logical change (`git log`) |
+| Code | about 7,400 lines with tests: contracts 1,265 · hourglass 516 · keyper 1,244 · demo 1,256 · web 3,151 (excluding generated shadcn components) |
+| Tests | 32 Foundry (incl. the audit regressions and a re-entrancy attack) · 12 hourglass · 15 keyper · 8 Leak Hunter · 4 web, all passing in CI on every push |
 | In the product | The Leak Hunter: Claude Opus 5.5 reads a phone photo of a leaked paper (see [AI inside ZeroHour](#ai-inside-zerohour-the-leak-hunter)) |
 
 ## The split, in one table
@@ -74,7 +74,7 @@ before it shipped". These were all found by the agent's own checks:
 | A keyper whose last release was far back ran out of gas on testnet: 1,296 hash steps against a limit from a 120 gas/step guess. The daemon then resent the same transaction 17 times | Reading the keyper logs after the backup exam's bell, then comparing gas used with the gas limit on the receipts | Gas formula fitted to real receipts (about 175 gas/step, plus 30%), out-of-gas retries get 1.5x gas, 3 reverts on one round stop the daemon, plus a regression test built from the receipts. The same release then succeeded using 306,997 gas, 1,477 over the old limit |
 | The project page's tagline claimed the exam board cannot read the paper. It can, because it writes the paper | Comparing the tagline with the site's own threat model | The agent asked the human to correct it rather than overclaim |
 | `forge test` failed on a fresh clone: forge-std is not committed and the README never said to install it | A judge-style audit that cloned the public repo and ran only the README's commands | README and AI_USAGE now pin `forge install foundry-rs/forge-std@v1.17.0`; 31/31 on the clone |
-| The browser cannot read QoreChain's REST API (no CORS header), so QoreSeal's `resolveRecipient` cannot run on the seal page | Probing the endpoints before writing the page | The page reads the recipient's ML-DSA-87 key live from the `pqcKeyStatus` precompile over the EVM RPC and checks the published card against it |
+| The browser could not read QoreChain's REST API (no CORS header until QoreChain added one on 28 Nov), so QoreSeal's `resolveRecipient` cannot run on the seal page | Probing the endpoints before writing the page | The page reads the recipient's ML-DSA-87 key live from the `pqcKeyStatus` precompile over the EVM RPC and checks the published card against it |
 | Running the 15-minute beacon on keyper #1 would cost about 9.6 test QOR a day: its 1-transaction windows each pay a flat 0.1 QOR fee | Measuring balances after the first beacon releases instead of trusting the estimate | Keyper #1 runs heartbeat-only; keypers #2 and #3 (normal windows, 0.0068 QOR per release) carry the beacon |
 | The seal page trusted capsules from links and files: a forged link could show a false bell, name a fake registry, or bind a recipient file to a different account | The agent's own audit of the page's trust boundaries | Capsules are checked against the published registry, keypers and the round sealed in the header; the recipient's EVM address is bound to its card's account; tested with three forged capsules |
 | The first agent release was refused: the relayer signed a classical-only transaction, and QoreChain allows no classical fallback for an account without an ML-DSA-87 key | The chain's error on the first real attempt | The relayer registers its ML-DSA-87 key during `agent-link` and signs hybrid |
@@ -170,8 +170,8 @@ re-hashes the evidence in your browser.
 ```bash
 git log --format='%h %ad %an %s' --date=iso             # every commit, all by the human
 cd contracts && forge install foundry-rs/forge-std@v1.17.0 --no-git && forge test   # 32 tests
-cd packages/hourglass && npm i && npm test               # 11 tests
-cd apps/keyper && npm i && npm test                      # 12 tests
+cd packages/hourglass && npm i && npm test               # 12 tests
+cd apps/keyper && npm i && npm test                      # 15 tests
 cd apps/demo && npm i && npm test                        # 8 Leak Hunter tests, no API key needed
 cd apps/web && npm i && npm test                         # 4 tests: capsule and address checks
 cd apps/demo && npm run demo -- hunt <photo> --reader claude-code   # the Leak Hunter on your own photo

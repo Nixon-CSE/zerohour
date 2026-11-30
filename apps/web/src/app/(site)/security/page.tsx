@@ -17,7 +17,7 @@ const THREATS: [string, string, "live" | "next"][] = [
   ["The board seals to an attacker's key", "Centre keys are read only from QoreChain's KEM registry and bound to the account by a hybrid-signed recipient card.", "live"],
   ["A quantum attacker records everything today", "Every lock and signature is post-quantum: ML-KEM-1024, QoreSeal hybrid, ML-DSA-87.", "live"],
   ["The RPC operator sees a seed in an eth_call", "Keyper daemons never let a seed leave the machine before chain time passes the round, not even for gas estimation.", "live"],
-  ["A keyper's ECDSA key is stolen", "Its EVM window is scoped to the Hourglass registry and needs an ML-DSA-87 signature to open. We hand our drill key to the attacker bot on purpose.", "live"],
+  ["A keyper's ECDSA key is stolen", "Its EVM window is scoped to the Hourglass registry and needs an ML-DSA-87 signature to open. We handed our drill key to the attacker bot on purpose on 18 Nov; nothing was taken.", "live"],
   ["The exam board itself leaks the paper", "The board writes the paper, so ZeroHour cannot hide it from the board. A leaked master copy is caught and swapped for the backup (row above), and the fairness reveal proves no centre got a different paper. Splitting authorship across setters, so no one person holds a whole paper, is next.", "next"],
   ["The exam board leaks a centre's copy to frame that centre", "Until the fairness reveal the board holds every centre's question order, so it could produce any centre's copy. A leak in a centre's order therefore points at that centre or the board; the Leak Hunter reports the match, not the motive, and filing is the operator's decision. Multi-setter sealing would remove this.", "next"],
 ];
@@ -38,7 +38,7 @@ const REAL: [string, "live" | "next"][] = [
   ["Outside-keyper path: an exam sealed to a keyper from its published public keys alone, each checked against its on-chain root (run with a test keyper we operate)", "live"],
   ["Outside keypers from other institutions", "next"],
   ["Multi-setter sealing so no single person holds the paper", "next"],
-  ["Least-privilege keyper key: keyper #1's server holds an agent key that QoreChain lets call only release() and move no value (forbidden calls refused on chain); its recovery phrase stays offline", "live"],
+  ["Least-privilege keyper key: keyper #1's server holds an agent key that QoreChain lets call only release() and move at most 1 uqor (forbidden calls recorded on chain as failed executions); its recovery phrase stays offline", "live"],
 ];
 
 export default function Security() {

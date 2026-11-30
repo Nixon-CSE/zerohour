@@ -48,13 +48,15 @@ Contracts referred to are the audited **v2** ones (`deployments/testnet.json`).
 | T19 | A centre operator exposes the account while opening the paper | The console accepts only the centre's decryption key (QoreSeal seed, HKDF-derived and one-way); pasted recovery phrases are refused | `apps/web/src/app/(site)/open/page.tsx`, `npm run demo -- decryption-key` | Live |
 | T18 | The exam board leaks the paper itself | Not prevented: the board writes it. Detected if the leak is in the master order (T7); unequal papers are caught by T9 | — | Next: multi-setter sealing |
 | T20 | The exam board renders a centre's copy and leaks it to frame that centre | Not prevented: until the fairness reveal the board holds every centre's permutation seed, so it can produce any centre's order. A leak in a centre's order therefore points at that centre **or** the board. The Leak Hunter states the match, never the motive, and filing a report is the operator's decision | — | Next: multi-setter sealing, where no single party holds all the orders |
-| T21 | An attacker takes over the always-on keyper server | Keyper #1 runs in agent mode: the server holds a linked ed25519 agent key whose QoreChain spending rule allows only `HourglassRegistry.release` and no value, plus a low-value relayer. The recovery phrase (funds, ML-DSA-87 exit and withdraw signatures) is offline. The chain refused the agent's `requestExit`, a 1 QOR transfer and a call to another contract | `apps/keyper/src/agent.ts`, `test/agent.test.ts` | Agent release `9D15C69E…88EA`; refusals `7E430816…E6A8`, `BEFCD8B0…AB12`, `01F3A795…5186` |
+| T21 | An attacker takes over the always-on keyper server | Keyper #1 runs in agent mode: the server holds a linked ed25519 agent key whose QoreChain spending rule allows only `HourglassRegistry.release` and at most 1 uqor per transaction and per day, plus a low-value relayer. The recovery phrase (funds, ML-DSA-87 exit and withdraw signatures) is offline. The chain refused the agent's `requestExit`, a 1 QOR transfer and a call to another contract: each transaction is recorded with code 0 but did not execute, and its `abstractaccount_execution_failed` event gives the reason | `apps/keyper/src/agent.ts`, `test/agent.test.ts` | Agent release `9D15C69E…88EA`; refusals `7E430816…E6A8`, `BEFCD8B0…AB12`, `01F3A795…5186` |
+| T22 | A keyper exits, withdraws its bond, then sells a seed for an exam that still lists it | **Not prevented by the v2 contract:** after `withdraw` the keyper is no longer registered, so a report reverts `NotRegistered`. The board guards it instead: it refuses keypers that have requested exit, and keeps the last bell inside the registry's 1-day exit delay, so a keyper that requests exit after the exam is created cannot withdraw before the bell. The proper fix (a keyper listed in a pending exam cannot complete its exit) needs a v3 registry | `apps/demo/src/e2e.ts` (exam creation) | Found in our 30 Nov audit with a Foundry proof test |
+| T23 | Anyone replays a keyper's `requestExit` signature to delay its withdrawal | **Not prevented by the v2 contract:** the exit signature has no nonce, so re-submitting it restarts the 1-day delay. It cannot move funds or slash anyone. It only delays an honest keyper's exit. v3: bind a nonce or refuse a second request | `contracts/src/HourglassRegistry.sol` `requestExit` | Found in our 30 Nov audit with a Foundry proof test |
 
 ## 4. Residual risks we accept today
 
 1. **The board can read the paper** (T18). Next step: split authorship so no single setter holds a whole paper.
 2. **Piece-trading keypers are not slashable** (T5). Defence is lock 2 plus keyper independence.
-3. **All keypers are run by us, and the server holds their seed chains.** A server takeover cannot steal funds or the bond from keyper #1 (T21), but it could leak future seeds: that is what the bond and slashing deter, and why keypers should be independent machines. Keypers #2 and #3 still run in window mode with their phrases on the server, because an agent release costs about 0.058 test QOR against 0.007 on a shared window and they release every 15 minutes.
+3. **All keypers are run by us, and the server holds their seed chains.** A server takeover cannot steal funds or the bond from keyper #1 (T21), but it could leak future seeds: that is what the bond and slashing deter, and why keypers should be independent machines. Keypers #2 and #3 still run in window mode with their phrases on the server, because an agent release costs about 0.065 test QOR (more for a long catch-up) against about 0.007 on a shared window and they release every 15 minutes.
    Independence is the point of a keyper set. The outside-keyper path works end to end
    (exam 0x7bc70985: the board sealed to a keyper from its public key file alone), but that keyper is a test account we
    operate; recruiting keypers from other teams is in progress. Running them on one machine also hurts liveness: in exam
@@ -72,9 +74,12 @@ Contracts referred to are the audited **v2** ones (`deployments/testnet.json`).
    seed), never the account's recovery phrase, and refuses a pasted phrase; the key cannot sign or move funds.
    A real centre would keep it on a hardware device.
 8. **Leak tracing is closed-world.** The posterior ranks the candidate set; 998 of the 1,000 traced centres are simulated. A leaker who re-orders questions evades attribution. Only someone holding the permutation seeds before the reveal (the board) could produce another centre's order, so a match names that centre or the board (T20).
-9. **One browser-usable RPC.** QoreChain testnet publishes one EVM HTTP endpoint; its WebSocket endpoint refuses
-   browser user agents (checked 21 Nov). If the endpoint is down the site says so and retries; the keyper daemons
-   (server clients) are unaffected. Every check can still be re-run from the repo against any node.
+9. **Both RPC nodes are QoreChain's.** Until 28 Nov the testnet had one EVM endpoint browsers could use. Since then
+   QoreChain has run a second diana node (`evm-testnet-2.qore.host`) with the same state, full log history and CORS.
+   The site now falls back to it when the first fails (tested with the first endpoint unreachable). If both are
+   down, the site says so and retries. Both nodes are still run by one operator. The keyper daemons use the first
+   node: on an RPC error they log it and retry with backoff (up to a minute), so they release as soon as it answers.
+   Every check can be re-run from the repo against any node.
 
 ## 5. Audit log
 
@@ -83,6 +88,7 @@ Contracts referred to are the audited **v2** ones (`deployments/testnet.json`).
 | 15 Nov | `isUnlocked` ignored seeds revealed by a later release, locking an exam forever | Fixed, redeployed as v1 |
 | 20 Nov | Release gas formula too low for long chain walks; daemon retried unchanged | Fixed, regression test from real receipts |
 | 20 Nov | Self-audit: re-registration replay, duplicate keypers, squattable ids, one receipt per centre (each proved with a test); overclaims on fairness and collusion | v2 contracts deployed; site wording corrected |
+| 30 Nov | Judge-style audit: a keyper cache file stored a live seed while labelled public (never published; now keyed by the anchor, mode 0600); agent-mode native failures retried forever instead of stopping; one bad share blocked opening; agent releases missing from the ledger; exit-then-sell (T22) and exit replay (T23) gaps | Code fixed with tests; T22 guarded by the board; T22 and T23 documented for v3 |
 
 Details: [AI_USAGE.md](AI_USAGE.md#the-self-audit-20-nov).
 

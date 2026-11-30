@@ -29,6 +29,7 @@ Stack: Next.js 16 static export, Tailwind v4 with shadcn/ui (re-themed to the an
 inks), and three.js through react-three-fiber for the hero. The 3D scene uses procedural
 lighting, so nothing is fetched at runtime, and it renders still when the viewer prefers reduced motion.
 
-The centre console takes the centre's recovery phrase in a text box to derive its QoreSeal keys.
-The phrase never leaves the page. A production centre would hold that key on a hardware device.
+The centre console takes only the centre's decryption key (the 32-byte QoreSeal seed exported with
+`npm run demo -- decryption-key <centre>`) and refuses a pasted recovery phrase. The key never leaves the page.
+A production centre would hold it on a hardware device.
 The RPC caps `eth_getLogs` at 10,000 blocks, so `src/lib/chain.ts` scans in parallel chunks.

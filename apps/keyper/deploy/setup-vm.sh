@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepare an Ubuntu VM (tested target: Oracle Cloud Always Free, Ubuntu 24.04) to run Hourglass keypers.
+# Prepare an Ubuntu VM (running on Azure for Students, Standard_B2ats_v2, Ubuntu 24.04; any 1 GB x64 VM works) to run Hourglass keypers.
 #   sudo bash setup-vm.sh            install / update the code and the systemd unit
 # Secrets are NOT handled here: put KEYPER_MNEMONIC and KEYPER_CHAIN_SECRET in /etc/zerohour/keyper-<n>.env
 # (root-owned, 0600), then: sudo systemctl enable --now zerohour-keyper@<n>

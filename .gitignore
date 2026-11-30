@@ -15,3 +15,5 @@ secrets/
 
 # local browser-automation logs
 .playwright-mcp/
+# written by `next dev` (Next 16)
+apps/web/AGENTS.md
