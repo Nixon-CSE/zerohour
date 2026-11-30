@@ -29,7 +29,7 @@ import {
 } from "@qorechain/sdk";
 import { encodeFunctionData, toFunctionSelector, toHex, type Hex } from "viem";
 import { contracts, net_ } from "./config.ts";
-import { broadcastNative, broadcastNativeResult } from "./native.ts";
+import { broadcastNative, broadcastNativeRaw, NATIVE_OUT_OF_GAS } from "./native.ts";
 import { registryAbi } from "./registry.ts";
 
 export const RELEASE_SELECTOR = toFunctionSelector("release(address,uint32,bytes32)");
@@ -115,7 +115,20 @@ export async function executeViaAgent(args: {
   const signature = ed25519.sign(digest, args.agentKey);
   const msg = executeEvmMsg({ relayer: args.relayer.cosmos, account: args.account.cosmos, scheme: "ed25519", pubkey, signature, to: args.to, value, data, gasLimit: args.evmGas, nonce });
   // Hybrid: QoreChain refuses classical-only native txs from accounts without an ML-DSA-87 key (no classical fallback).
-  const res = await broadcastNativeResult(args.relayer, "hybrid", [msg], Number(args.evmGas) + AGENT_NATIVE_OVERHEAD_GAS);
+  const res = await broadcastNativeRaw(args.relayer, "hybrid", [msg], Number(args.evmGas) + AGENT_NATIVE_OVERHEAD_GAS);
+  // A native-level failure (for example out of native gas) still pays the fee. Report it as a revert, so the
+  // daemon's three-strikes stop and gas boost apply, instead of throwing into an endless retry that drains the relayer.
+  if (res.code !== 0) {
+    return {
+      hash: res.transactionHash as string,
+      status: "reverted" as const,
+      block: BigInt(res.height ?? 0),
+      gasUsed: res.code === NATIVE_OUT_OF_GAS ? args.evmGas : 0n,
+      nativeGasUsed: BigInt(res.gasUsed ?? 0),
+      nonce: BigInt(nonce),
+      reason: `native tx failed (code ${res.code}${res.code === NATIVE_OUT_OF_GAS ? ", out of gas" : ""})`,
+    };
+  }
   // A failed but authorised execution is code 0 with success=false, and it consumes the nonce: never read it as success.
   const [out] = decodeAuthenticatorExecutions(res as any, [msg]);
   return {

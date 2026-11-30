@@ -65,17 +65,25 @@ export async function broadcastNative(acc: UnifiedAccount, mode: "hybrid" | "cla
 
 /** The committed result (events, msgResponses, gasUsed), for callers that must read more than the hash. */
 export async function broadcastNativeResult(acc: UnifiedAccount, mode: "hybrid" | "classical", messages: any[], gas: number = GAS.default) {
+  const res = await broadcastNativeRaw(acc, mode, messages, gas);
+  if (res.code !== 0) throw new Error(`native tx failed (code ${res.code}): ${res.transactionHash}`);
+  return res;
+}
+
+/** Like broadcastNativeResult, but returns a failed result (code != 0) instead of throwing, so callers can count it. */
+export async function broadcastNativeRaw(acc: UnifiedAccount, mode: "hybrid" | "classical", messages: any[], gas: number = GAS.default) {
   const { accountNumber, sequence: seq } = await sequence(acc.cosmos);
   const signer = new EthNativeSigner(acc, { signMode: mode, rest: net_.rest });
   const transport = await StargateClient.connect(net_.rpc);
   try {
-    const res = await signer.signAndBroadcast(transport, { chainId: net_.chainId, accountNumber, sequence: seq, fee: fee(gas), messages });
-    if (res.code !== 0) throw new Error(`native tx failed (code ${res.code}): ${res.transactionHash}`);
-    return res;
+    return await signer.signAndBroadcast(transport, { chainId: net_.chainId, accountNumber, sequence: seq, fee: fee(gas), messages });
   } finally {
     transport.disconnect();
   }
 }
+
+/** Cosmos SDK error code for "out of gas" in a committed transaction. */
+export const NATIVE_OUT_OF_GAS = 11;
 
 export async function ensurePqcKey(acc: UnifiedAccount): Promise<string | null> {
   const st = await fetchPqcStatus({ rest: net_.rest, address: acc.cosmos });
