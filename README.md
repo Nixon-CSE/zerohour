@@ -133,7 +133,7 @@ cd apps/keyper && npm i && npm test        # 15
 cd apps/demo && npm i && npm test          # 8 Leak Hunter tests, no API key needed
 cd apps/web && npm i && npm test           # 4: the seal page's capsule and address checks
 cd apps/web && npm run test:live           # the ten /cheat attacks against the live contracts (needs network)
-cd apps/web && npm i && npm run dev        # the site against live testnet
+cd apps/web && npm i && npm run dev        # the site against live testnet (first ~2 min: snapshot of chain events)
 ```
 
 Run your own keyper on testnet in about five minutes: [`apps/keyper/README.md`](apps/keyper/README.md).
