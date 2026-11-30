@@ -3,13 +3,13 @@
  * No ZeroHour backend sits in between. If this page says a seed was released on time,
  * the browser checked it against the chain itself.
  */
-import { createPublicClient, defineChain, http, parseAbi, parseAbiItem, toEventSelector, type Hex, type Log } from "viem";
+import { createPublicClient, defineChain, fallback, http, parseAbi, parseAbiItem, toEventSelector, type Hex, type Log } from "viem";
 
 export const qorechain = defineChain({
   id: 9800,
   name: "QoreChain testnet (qorechain-diana)",
   nativeCurrency: { name: "QOR", symbol: "QOR", decimals: 18 },
-  rpcUrls: { default: { http: ["https://evm-testnet.qore.host"] } },
+  rpcUrls: { default: { http: ["https://evm-testnet.qore.host", "https://evm-testnet-2.qore.host"] } },
 });
 
 /**
@@ -29,13 +29,14 @@ export const deploymentOf = (exam: string) => DEPLOYMENTS.find((d) => d.exam.toL
 export const EXPLORER = "https://explore.qore.network";
 
 /**
- * QoreChain testnet has exactly one EVM endpoint a browser can use. (Its WebSocket endpoint,
- * wss://evm-ws-testnet.qore.host, answers server clients but refuses browser user agents with 403,
- * checked 21 Nov 2026, so it cannot serve as a fallback here.) Requests are batched and retried, and
- * the header says plainly when the endpoint is unreachable.
+ * QoreChain testnet's two public EVM endpoints. The second diana node (added 28 Nov 2026) serves the
+ * same state and full log history, with CORS for browsers. Requests go to the first and fall back to the
+ * second when it fails; the header says plainly when both are unreachable. (The WebSocket endpoint
+ * refuses browser user agents, so it is not used.)
  */
-export const RPC_HTTP = "https://evm-testnet.qore.host";
-export const client = createPublicClient({ chain: qorechain, transport: http(RPC_HTTP, { batch: true, retryCount: 3, timeout: 15_000 }) });
+export const RPC_HTTP = ["https://evm-testnet.qore.host", "https://evm-testnet-2.qore.host"] as const;
+const rpc = (url: string) => http(url, { batch: true, retryCount: 2, timeout: 12_000 });
+export const client = createPublicClient({ chain: qorechain, transport: fallback(RPC_HTTP.map(rpc)) });
 
 export const examAbi = parseAbi([
   "struct Exam { address board; address leakHunter; uint8 threshold; bool usingBackup; bool revealed; uint32 roundA; uint32 roundB; bytes32 paperCommitA; bytes32 paperCommitB; bytes32 manifestRoot; address[] keypers; }",
