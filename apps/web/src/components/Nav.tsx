@@ -5,6 +5,7 @@ import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { ADDR, addrUrl } from "@/lib/chain";
 import { HeadTick } from "./zh";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -13,6 +14,7 @@ export const LINKS = [
   { href: "/seal/", label: "Seal" },
   { href: "/how/", label: "How it works" },
   { href: "/security/", label: "Security" },
+  { href: "/cheat/", label: "Try to cheat" },
   { href: "/keypers/", label: "Keypers" },
   { href: "/ledger/", label: "Ledger" },
 ];
@@ -61,7 +63,7 @@ export function Footer() {
       <div className="wrap foot-grid">
         <div>
           <Link href="/" className="mark"><i aria-hidden />ZeroHour</Link>
-          <p className="muted small mt-3">Exam papers that nobody can open before the bell. Built for QoreChain&apos;s Build Before Q-Day.</p>
+          <p className="muted small mt-3">Exam papers that no printer, courier or exam centre can open before the bell. Built for QoreChain&apos;s Build Before Q-Day.</p>
         </div>
         <div>
           <h3>Product</h3>
@@ -70,8 +72,9 @@ export function Footer() {
         <div>
           <h3>Proof</h3>
           <Link href="/ledger/">Release ledger</Link>
-          <a href="https://explore.qore.network/address/0x3494389A2C3BC5ea6cc0749F23C6a864aEE9c250" target="_blank" rel="noreferrer">ZeroHourExam contract</a>
-          <a href="https://explore.qore.network/address/0x5CF8c43C52483bF09F9a32D07a614250bd60f1AA" target="_blank" rel="noreferrer">HourglassRegistry contract</a>
+          <Link href="/cheat/">Try to cheat</Link>
+          <a href={addrUrl(ADDR.exam)} target="_blank" rel="noreferrer">ZeroHourExam contract</a>
+          <a href={addrUrl(ADDR.hourglass)} target="_blank" rel="noreferrer">HourglassRegistry contract</a>
           <a href="https://github.com/Nixon-CSE/zerohour" target="_blank" rel="noreferrer">Source code</a>
         </div>
       </div>
