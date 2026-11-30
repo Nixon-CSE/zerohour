@@ -1,7 +1,8 @@
 /** Chain-wide views: every exam on ZeroHourExam, every keyper and every seed release on the registry. */
 import { hexToBytes, verifySeed } from "@zerohour/hourglass";
 import { decodeEventLog, type Hex } from "viem";
-import { DEPLOYMENTS, EV, blockTime, client, examAbi, keyperRecord, roundTime, scanLogs, type Deployment, type KeyperRecord } from "./chain";
+import { DEPLOYMENTS, EV, blockTime, client, examAbi, keyperRecord, registryAbi, roundTime, scanLogs, type Deployment, type KeyperRecord } from "./chain";
+import { bech32ToEvm } from "./capsule";
 import { eq, examIndex } from "./exam";
 
 export interface Release {
@@ -15,6 +16,7 @@ export interface Release {
   time: number; // block timestamp
   unlockAt: number; // the round's unlock time on that keyper's clock
   verified: boolean; // keccak^(round+1)(seed) == anchor, recomputed here
+  via?: "agent"; // sent through a smart-account agent key: `tx` is a native QoreChain hash (no EVM log exists)
 }
 
 const decode = (l: any) => decodeEventLog({ abi: Object.values(EV), data: l.data, topics: l.topics });
@@ -56,8 +58,62 @@ async function oneRegistry(dep: Deployment) {
       releases.push({ ...base, round, seed: a.seed, unlockAt: roundTime(k, round), verified: verifySeed(hexToBytes(a.seed), round, hexToBytes(k.anchor)) });
     } else if (d.eventName === "KeyperSlashed") slashes.push({ ...base, round: Number(a.round), reporter: a.reporter, reward: a.reward, unlockAt: roundTime(k, Number(a.round)) });
   }
-  await Promise.all([...releases, ...slashes].map(async (r) => (r.time = await blockTime(r.block))));
+  // Releases sent through a QoreChain smart account leave no log that eth_getLogs returns; recover them from state.
+  const head = await client.getBlockNumber();
+  for (const k of keypers) {
+    const logged = releases.filter((r) => eq(r.keyper, k.address)).reduce((m, r) => Math.max(m, r.round), -1);
+    releases.push(...(await agentReleases(k, dep, logged, head).catch(() => [])));
+  }
+  await Promise.all([...releases, ...slashes].filter((r) => !r.time).map(async (r) => (r.time = await blockTime(r.block))));
   return { keypers, releases, slashes };
+}
+
+const REST = "https://api-testnet.qore.host";
+const nextRoundAt = async (k: KeyperRecord, block: bigint) =>
+  (await client.readContract({ address: k.registry, abi: registryAbi, functionName: "keypers", args: [k.address], blockNumber: block }))[5];
+
+/**
+ * Keyper #1 releases through a smart-account agent key (MsgExecuteEVM). Those calls change the registry's state
+ * (nextRound, seedOf) but QoreChain does not index their EVM logs, so a log scan misses them. For each gap between
+ * the last logged release and the keyper's on-chain nextRound: binary-search the block where nextRound changed,
+ * read the seed from seedOf (and re-check it against the anchor), and find the native transaction at that height.
+ */
+async function agentReleases(k: KeyperRecord, dep: Deployment, lastLogged: number, head: bigint): Promise<Release[]> {
+  const out: Release[] = [];
+  let next = k.nextRound;
+  let hi = head;
+  for (let n = 0; n < 8 && next - 1 > lastLogged; n++) {
+    let lo = dep.fromHourglass;
+    // Lowest block whose state has nextRound >= next (nextRound never decreases).
+    while (lo < hi) {
+      const mid = (lo + hi) / 2n;
+      if ((await nextRoundAt(k, mid)) >= next) hi = mid;
+      else lo = mid + 1n;
+    }
+    const block = hi;
+    const round = next - 1;
+    const seed = (await client.readContract({ address: k.registry, abi: registryAbi, functionName: "seedOf", args: [k.address, round] })) as Hex;
+    out.push({
+      keyper: k.address, registry: k.registry, v: dep.v, round, seed, block, time: 0, via: "agent",
+      tx: ((await nativeTxAt(block, k)) ?? "") as Hex,
+      unlockAt: roundTime(k, round),
+      verified: verifySeed(hexToBytes(seed), round, hexToBytes(k.anchor)),
+    });
+    next = await nextRoundAt(k, block - 1n);
+    hi = block - 1n;
+  }
+  return out;
+}
+
+/** The MsgExecuteEVM at `height` that called the registry from keyper `k`'s account (REST, CORS-enabled since 28 Nov). */
+async function nativeTxAt(height: bigint, k: KeyperRecord): Promise<string | null> {
+  const r = await fetch(`${REST}/cosmos/tx/v1beta1/txs?query=tx.height%3D${height}`).then((x) => x.json()).catch(() => null);
+  for (const t of r?.tx_responses ?? []) {
+    for (const m of t.tx?.body?.messages ?? []) {
+      if (m["@type"]?.endsWith("MsgExecuteEVM") && eq(m.to ?? "", k.registry) && m.account && eq(bech32ToEvm(m.account), k.address)) return t.txhash;
+    }
+  }
+  return null;
 }
 
 export interface ExamSummary {

@@ -23,6 +23,11 @@ export default function Ledger() {
         Every seed a keyper has posted to HourglassRegistry. This page re-hashes each seed down to the keyper&apos;s anchor
         and compares the block time with the round&apos;s unlock time. A seed seen before its time would let anyone claim the keyper&apos;s bond.
       </p>
+      <p className="muted small" style={{ marginTop: 8 }}>
+        Keyper #1 releases through a QoreChain smart-account agent key. QoreChain does not index EVM logs from those calls,
+        so this page finds them from the registry&apos;s state instead: the block where the keyper&apos;s next round changed,
+        the seed stored for that round, and the native transaction in that block.
+      </p>
       {reg.error && <p className="err">Could not read the registry: {reg.error}</p>}
       {reg.data && (
         <div className="stat-row" aria-label="Summary">
@@ -70,7 +75,7 @@ export default function Ledger() {
             <thead><tr><th>Posted</th><th>Keyper</th><th>Round</th><th>Round opened</th><th>Delay</th><th>Seed</th><th>Check</th><th>Tx</th></tr></thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.tx}>
+                <tr key={`${r.registry}-${r.keyper}-${r.round}`}>
                   <td>{utc(r.time)}<br /><span className="muted small">{ago(now - r.time)} ago</span></td>
                   <td><Hash v={r.keyper} kind="addr" n={4} /></td>
                   <td>{r.round}</td>
@@ -78,7 +83,14 @@ export default function Ledger() {
                   <td className={r.time < r.unlockAt ? "no" : ""}>{r.time < r.unlockAt ? `${r.unlockAt - r.time} s early` : `+${ago(r.time - r.unlockAt)}`}</td>
                   <td><Hash v={r.seed} n={5} /></td>
                   <td>{r.verified ? <span className="ok tick">anchor</span> : <span className="no cross">mismatch</span>}</td>
-                  <td><Hash v={r.tx} kind="tx" n={4} /></td>
+                  <td>
+                    {r.via === "agent"
+                      ? (r.tx
+                        ? <a href={`https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/${r.tx}`} target="_blank" rel="noreferrer" title="Sent through keyper #1's smart-account agent key (MsgExecuteEVM)">{r.tx.slice(0, 6)}…{r.tx.slice(-4)}</a>
+                        : <span className="muted small">smart-account call</span>)
+                      : <Hash v={r.tx} kind="tx" n={4} />}
+                    {r.via === "agent" && <><br /><span className="muted small">agent key</span></>}
+                  </td>
                 </tr>
               ))}
               {reg.loading && <tr><td colSpan={8} className="pending">Scanning HourglassRegistry from block 10,136,128…</td></tr>}
