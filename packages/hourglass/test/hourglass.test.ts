@@ -61,6 +61,16 @@ test("stays locked with only 2 of 5 seeds", async () => {
   await assert.rejects(openPaper(f.sealed, { [f.keypers[0].address]: f.seed(0), [f.keypers[1].address]: f.seed(1) }, f.centre), /locked: 2\/3/);
 });
 
+test("one keyper's bad seed does not block the others: 3 good of 5 still open it", async () => {
+  const f = await sealedFixture();
+  // Keyper 0's released seed does not open its share (as if its committed round keys did not match its seeds).
+  const seeds = { [f.keypers[0].address]: rand(32), ...Object.fromEntries([1, 2, 3].map((i) => [f.keypers[i].address, f.seed(i)])) };
+  assert.deepEqual(await openPaper(f.sealed, seeds, f.centre), f.paper);
+  // With only 2 good seeds it stays locked, and says one released seed did not open its share.
+  const two = { [f.keypers[0].address]: rand(32), [f.keypers[1].address]: f.seed(1), [f.keypers[2].address]: f.seed(2) };
+  await assert.rejects(openPaper(f.sealed, two, f.centre), /locked: 2\/3 .*1 released seed did not open its share/);
+});
+
 test("a different centre cannot open it even after the bell", async () => {
   const f = await sealedFixture();
   const seeds = Object.fromEntries([0, 1, 2].map((i) => [f.keypers[i].address, f.seed(i)]));

@@ -77,15 +77,25 @@ export async function sealPaper(args: {
 export async function openPaper(sealed: SealedPaper, seeds: Record<string, Uint8Array>, centreKeys: SealKeyPair): Promise<Uint8Array> {
   const lower = Object.fromEntries(Object.entries(seeds).map(([k, v]) => [k.toLowerCase(), v]));
   const got: Uint8Array[] = [];
+  let bad = 0;
   for (const s of sealed.shares) {
     const seed = lower[s.keyper.toLowerCase()];
     if (!seed) continue;
-    const { secretKey } = roundKeypair(seed);
-    const ss = mlkem1024.decapsulate(secretKey, hexToBytes(s.kemCt));
-    got.push(await aesGcm(ss, hexToBytes(s.iv), hexToBytes(s.ct), true));
+    // A seed that does not open its share (for example a keyper whose committed round keys do not match its seeds)
+    // must not block the others: skip it and keep going until the threshold is met.
+    try {
+      const { secretKey } = roundKeypair(seed);
+      const ss = mlkem1024.decapsulate(secretKey, hexToBytes(s.kemCt));
+      got.push(await aesGcm(ss, hexToBytes(s.iv), hexToBytes(s.ct), true));
+    } catch {
+      bad++;
+      continue;
+    }
     if (got.length === sealed.threshold) break;
   }
-  if (got.length < sealed.threshold) throw new Error(`locked: ${got.length}/${sealed.threshold} keyper seeds released`);
+  if (got.length < sealed.threshold) {
+    throw new Error(`locked: ${got.length}/${sealed.threshold} keyper seeds released${bad ? ` (${bad} released seed${bad > 1 ? "s" : ""} did not open ${bad > 1 ? "their shares" : "its share"})` : ""}`);
+  }
   const timeKey = await combine(got);
   const recipKey = qsOpen({ chainId: sealed.chainId, purpose: PURPOSE, envelope: hexToBytes(sealed.recipient), keys: centreKeys });
   const dataKey = k256(new Uint8Array([...new TextEncoder().encode("zerohour-v1"), ...timeKey, ...recipKey]));
