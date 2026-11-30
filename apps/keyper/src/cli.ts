@@ -78,11 +78,16 @@ function loadSecret(): ChainSecret {
   return s;
 }
 
-/** keccak256(pk_r) for every round — public; cached in $KEYPER_HOME so proofs are instant. */
+/**
+ * keccak256(pk_r) for every round (public values), cached in $KEYPER_HOME so proofs are instant. The cache is keyed
+ * by the chain's public anchor, keccak(seed[0]). Never key it by anything derived from `top`: keccak(top) IS
+ * seed[maxRound - 1], and every earlier seed hashes down from it.
+ */
 function pkLeaves(secret: ChainSecret): Uint8Array[] {
+  const anchor = bytesToHex(anchorOf(hexToBytes(secret.top), secret.maxRound));
   if (existsSync(paths.leaves)) {
     const c = JSON.parse(readFileSync(paths.leaves, "utf8"));
-    if (c.top === bytesToHex(k256(hexToBytes(secret.top))) && c.leaves.length === secret.maxRound + 1) return c.leaves.map(hexToBytes);
+    if (c.anchor === anchor && c.leaves?.length === secret.maxRound + 1) return c.leaves.map(hexToBytes);
   }
   console.error(`deriving ${secret.maxRound + 1} ML-KEM-1024 round keys (one-time, ~1 min)…`);
   const leaves: Uint8Array[] = new Array(secret.maxRound + 1);
@@ -92,8 +97,9 @@ function pkLeaves(secret: ChainSecret): Uint8Array[] {
     s = k256(s); // seed[r-1] = keccak256(seed[r])
   }
   mkdirSync(dirname(paths.leaves), { recursive: true });
-  // `top` here is keccak(top): identifies the chain without revealing anything usable
-  writeFileSync(paths.leaves, JSON.stringify({ top: bytesToHex(k256(hexToBytes(secret.top))), leaves: leaves.map(bytesToHex) }));
+  // Overwrites any older cache that stored keccak(top) (a live seed) instead of the anchor.
+  writeFileSync(paths.leaves, JSON.stringify({ anchor, leaves: leaves.map(bytesToHex) }), { mode: 0o600 });
+  chmodSync(paths.leaves, 0o600);
   return leaves;
 }
 
