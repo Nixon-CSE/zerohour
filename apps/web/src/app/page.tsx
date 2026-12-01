@@ -9,7 +9,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { OmrField } from "@/components/OmrField";
 import { SafeScene } from "@/components/hero/SafeScene";
-import { span, useAsync, useChainNow, useHead, useMounted } from "@/components/zh";
+import { span, useAsync, useChainNow, useMounted } from "@/components/zh";
 import { allExams, registryState } from "@/lib/overview";
 import { addrUrl, txUrl } from "@/lib/chain";
 import { publicFile, type Reveal } from "@/lib/exam";
@@ -24,7 +24,6 @@ const CLOCK = { genesis: 1795179900, roundSeconds: 300 }; // the v2 keypers' sha
 
 function Hero() {
   const now = useChainNow();
-  const head = useHead();
   const mounted = useMounted();
   const reg = useAsync(() => registryState());
   const exams = useAsync(allExams);
@@ -70,7 +69,6 @@ function Hero() {
             </Button>
           </div>
           <dl className="chips" aria-label="Live from QoreChain">
-            <div><dt>Block</dt><dd>{head ? head.block.toLocaleString() : "…"}</dd></div>
             <div><dt>Round {mounted ? round : "…"} ends in</dt><dd>{mounted ? span(k0.roundSeconds - into) : "…"}</dd></div>
             <div><dt>Keypers bonded</dt><dd>{reg.data ? reg.data.keypers.filter((k) => k.registered && !k.slashed && !k.exitAt).length : "…"}</dd></div>
             <div><dt>Seeds posted on chain early</dt><dd className={early ? "text-[#ff8a8a]" : ""}>{early ?? "…"}</dd></div>
