@@ -504,3 +504,14 @@ textarea.msg { font: 15px/1.55 var(--f-ui); min-height: 110px; }
 .outcome dd small { font-size: 0.5em; font-weight: 500; color: var(--graphite-2); }
 @media (max-width: 720px) { .outcome { grid-template-columns: 1fr 1fr; } .outcome > div:nth-child(3) { border-left: 0; } .outcome > div:nth-child(n+3) { border-top: 1.5px solid var(--rule); } }
 .judge-steps code, .stack-card code { font-size: 0.86em; font-family: var(--f-hash); }
+
+/* scroll reveal (components/Reveal.tsx): opacity + transform only, so it runs on the compositor */
+@media (prefers-reduced-motion: no-preference) {
+  .rv { opacity: 0; transform: translate3d(0, 22px, 0); transition: opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); transition-delay: calc(var(--rv-i, 0) * 80ms); }
+  .rv.rv-in { opacity: 1; transform: none; }
+}
+
+/* mobile menu: full-width rows (44 px tap targets), the current page marked */
+.nav-mobile a { display: block; padding: 9px 12px; margin: 0 -12px; border-radius: 10px; text-decoration: none; }
+.nav-mobile a:hover, .nav-mobile a:focus-visible { background: var(--paper-2); }
+.nav-mobile a[aria-current="page"] { background: var(--pen-tint); color: var(--pen); }

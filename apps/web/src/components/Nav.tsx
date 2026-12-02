@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { ADDR, addrUrl } from "@/lib/chain";
 import { HeadTick } from "./zh";
@@ -44,9 +44,13 @@ export function Nav() {
             </SheetTrigger>
             <SheetContent side="right" className="w-72 bg-[var(--paper)] p-6">
               <SheetTitle className="mark mb-6"><i aria-hidden />ZeroHour</SheetTitle>
-              <nav className="grid gap-4 text-lg font-semibold" aria-label="Mobile">
-                <Link href="/">Home</Link>
-                {LINKS.map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}
+              {/* SheetClose: tapping a page closes the menu (client navigation keeps this component mounted) */}
+              <nav className="nav-mobile grid gap-1 text-lg font-semibold" aria-label="Mobile">
+                {[{ href: "/", label: "Home" }, ...LINKS].map((l) => (
+                  <SheetClose asChild key={l.href}>
+                    <Link href={l.href} aria-current={(l.href === "/" ? home : here(l.href)) ? "page" : undefined}>{l.label}</Link>
+                  </SheetClose>
+                ))}
               </nav>
               <div className="mt-8 text-sm"><HeadTick /></div>
             </SheetContent>

@@ -9,6 +9,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { OmrField } from "@/components/OmrField";
 import { SafeScene } from "@/components/hero/SafeScene";
+import { useReveal } from "@/components/Reveal";
 import { span, useAsync, useChainNow, useMounted } from "@/components/zh";
 import { allExams, registryState } from "@/lib/overview";
 import { addrUrl, txUrl } from "@/lib/chain";
@@ -408,7 +409,15 @@ function Cta() {
   );
 }
 
+// What rises into view on scroll (the hero is already on screen, so it is never hidden).
+const REVEAL = [
+  "main > section .kicker", "main > section h2.display", "main > section .lead", ".judge-steps > li", ".track > li",
+  ".steps > li", ".real-run", ".stack-grid > .stack-card", ".proof", ".lh-result", ".keys", '.locks-band [data-slot="tabs"]',
+  '.faq > [data-slot="accordion"]', ".cta-inner > *",
+].join(", ");
+
 export default function Landing() {
+  useReveal(REVEAL);
   useEffect(() => {
     document.documentElement.classList.add("is-landing");
     return () => document.documentElement.classList.remove("is-landing");

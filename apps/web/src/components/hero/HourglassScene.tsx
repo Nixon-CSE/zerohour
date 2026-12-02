@@ -8,7 +8,7 @@
  */
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment, Float, Lightformer } from "@react-three/drei";
-import { useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
 const H = 1.25; // half height of each bulb
@@ -175,9 +175,21 @@ function Rig({ children, still }: { children: React.ReactNode; still: boolean })
   return <group ref={g}>{children}</group>;
 }
 
-export default function HourglassScene({ progress, released, still = false }: { progress: React.RefObject<number>; released: boolean[]; still?: boolean }) {
+function HourglassScene({ progress, released, still = false }: { progress: React.RefObject<number>; released: boolean[]; still?: boolean }) {
+  // Render only while the hourglass is on screen: scrolled past, it stops drawing and frees the GPU for the page.
+  const box = useRef<HTMLDivElement>(null);
+  const [onScreen, setOnScreen] = useState(true);
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => setOnScreen(e.isIntersecting), { rootMargin: "80px" });
+    io.observe(box.current!);
+    return () => io.disconnect();
+  }, []);
+  // Phones and tablets: at most 1.5 device pixels per CSS pixel. The glass's transmission pass costs per pixel,
+  // and at 3x it is ~4x the work for no visible gain at this size.
+  const [coarse] = useState(() => window.matchMedia("(pointer: coarse)").matches);
   return (
-    <Canvas camera={{ position: [0, 0.2, 6.8], fov: 38 }} dpr={[1, 2]} gl={{ antialias: true, alpha: true }} onCreated={({ gl }) => { gl.localClippingEnabled = true; }} frameloop={still ? "demand" : "always"}>
+    <div ref={box} style={{ width: "100%", height: "100%" }}>
+    <Canvas camera={{ position: [0, 0.2, 6.8], fov: 38 }} dpr={coarse ? [1, 1.5] : [1, 2]} gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }} onCreated={({ gl }) => { gl.localClippingEnabled = true; }} frameloop={still ? "demand" : onScreen ? "always" : "never"}>
       <ambientLight intensity={0.35} />
       <directionalLight position={[3, 4, 5]} intensity={1.4} />
       <pointLight position={[0, -1.1, 0]} intensity={2.2} color={SAND} distance={3} />
@@ -194,5 +206,13 @@ export default function HourglassScene({ progress, released, still = false }: { 
         <Lightformer intensity={1.6} position={[5, 1, 1]} rotation-y={-Math.PI / 2} scale={[4, 6, 1]} color="#ffd0df" />
       </Environment>
     </Canvas>
+    </div>
   );
 }
+
+/**
+ * The landing hero re-renders 4 times a second (its countdown). The sand reads `progress` through a ref every frame,
+ * so the scene only needs React when a keyper's state or the motion setting changes. Without this, every tick gave
+ * drei's <Environment> new children and it re-baked its cube map (6 render passes) 4 times a second.
+ */
+export default memo(HourglassScene, (a, b) => a.progress === b.progress && a.still === b.still && a.released.join() === b.released.join());

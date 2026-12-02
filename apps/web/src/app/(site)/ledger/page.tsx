@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { formatEther } from "viem";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { ago, Hash, LoadError, useAsync, useChainNow, utc } from "@/components/zh";
 import { registryState } from "@/lib/overview";
 
@@ -9,6 +10,9 @@ export default function Ledger() {
   const reg = useAsync(() => registryState());
   const now = useChainNow();
   const [who, setWho] = useState("all");
+  // Thousands of releases (the beacon keypers post every 15 minutes): render the newest first, more on request.
+  const PAGE = 100;
+  const [limit, setLimit] = useState(PAGE);
   const rows = useMemo(() => (reg.data?.releases ?? []).filter((r) => who === "all" || r.keyper === who), [reg.data, who]);
   const all = reg.data?.releases ?? [];
   const early = all.filter((r) => r.time < r.unlockAt);
@@ -65,7 +69,7 @@ export default function Ledger() {
       <section style={{ marginTop: 32 }}>
         <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 12, flexWrap: "wrap" }}>
           <label htmlFor="who" style={{ margin: 0 }}>Keyper</label>
-          <select id="who" value={who} onChange={(e) => setWho(e.target.value)} style={{ font: "inherit", padding: "6px 8px" }}>
+          <select id="who" value={who} onChange={(e) => { setWho(e.target.value); setLimit(PAGE); }} style={{ font: "inherit", padding: "6px 8px" }}>
             <option value="all">All keypers</option>
             {(reg.data?.keypers ?? []).map((k, i) => <option key={k.address} value={k.address}>K{i + 1} {k.address.slice(0, 10)}…</option>)}
           </select>
@@ -74,7 +78,7 @@ export default function Ledger() {
           <table className="sheet">
             <thead><tr><th>Posted</th><th>Keyper</th><th>Round</th><th>Round opened</th><th>Delay</th><th>Seed</th><th>Check</th><th>Tx</th></tr></thead>
             <tbody>
-              {rows.map((r) => (
+              {rows.slice(0, limit).map((r) => (
                 <tr key={`${r.registry}-${r.keyper}-${r.round}`}>
                   <td>{utc(r.time)}<br /><span className="muted small">{ago(now - r.time)} ago</span></td>
                   <td><Hash v={r.keyper} kind="addr" n={4} /></td>
@@ -97,6 +101,12 @@ export default function Ledger() {
             </tbody>
           </table>
         </div>
+        {rows.length > 0 && (
+          <div style={{ display: "flex", gap: 14, alignItems: "center", marginTop: 14, flexWrap: "wrap" }}>
+            <span className="muted small">Showing the newest {Math.min(limit, rows.length).toLocaleString("en-US")} of {rows.length.toLocaleString("en-US")} releases. Every one of them is checked in the summary above.</span>
+            {rows.length > limit && <Button variant="outline" onClick={() => setLimit((n) => n + 2 * PAGE)}>Show {Math.min(2 * PAGE, rows.length - limit)} more</Button>}
+          </div>
+        )}
       </section>
     </>
   );
