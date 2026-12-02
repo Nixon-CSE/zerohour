@@ -9,6 +9,8 @@ A post-quantum time lock on QoreChain, built for *Build Before Q-Day* (Encrypted
 
 Live: **https://zerohour-exam.vercel.app** · every number on the site is read from QoreChain testnet and re-checked in your browser.
 
+Demo video (2:30): **https://youtu.be/e4qmHy7fy3g** · every step in it is a real transaction on QoreChain testnet.
+
 ---
 
 ## Try it in two minutes
