@@ -37,6 +37,34 @@ export function verifySeed(seed: Uint8Array, round: number, anchor: Uint8Array):
   return bytesEqual(h, anchor);
 }
 
+/**
+ * verifySeed for many releases of one keyper, in a single walk of the chain. Same answer for every item, but the
+ * cost is the highest round instead of the sum of all rounds: sorted by round, each seed only has to hash down to
+ * the last seed already proven (the anchor acts as round -1). With 15-minute beacon rounds a keyper has thousands
+ * of releases, and checking each one against the anchor separately took ~40 s of CPU in the browser.
+ *
+ * To resume (and verify in slices), pass a seed already proven by this function as `anchor` with its round as
+ * `anchorRound`; only releases after that round can then be proven.
+ */
+export function verifySeedChain(anchor: Uint8Array, releases: readonly { round: number; seed: Uint8Array }[], anchorRound = -1): boolean[] {
+  const ok = releases.map(() => false);
+  const order = releases.map((_, i) => i).sort((a, b) => releases[a].round - releases[b].round);
+  let provenRound = anchorRound;
+  let proven = anchor;
+  for (const i of order) {
+    const { round, seed } = releases[i];
+    if (!Number.isSafeInteger(round) || round < 0 || round < provenRound) continue;
+    let h = seed;
+    for (let r = round; r > provenRound; r--) h = k256(h);
+    if (bytesEqual(h, proven)) {
+      ok[i] = true;
+      provenRound = round;
+      proven = seed;
+    }
+  }
+  return ok;
+}
+
 export function roundKeypair(seed: Uint8Array): { publicKey: Uint8Array; secretKey: Uint8Array } {
   return mlkem1024.keygen(shake256(seed, 64));
 }

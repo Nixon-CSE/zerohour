@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { generateSealKeys, recipientOf } from "@qorechain/qoreseal";
 import {
-  anchorOf, merkleProof, merkleRoot, pkLeaf, roundKeypair, seedAt, verifyMerkle, verifySeed,
+  anchorOf, merkleProof, merkleRoot, pkLeaf, roundKeypair, seedAt, verifyMerkle, verifySeed, verifySeedChain,
   openPaper, sealPaper, sealedHash,
-  makeVariant, traceLeak, isFairVariant, type Paper, type Observation,
+  makeVariant, traceLeak, isFairVariant, k256, type Paper, type Observation,
 } from "../src/index.ts";
 
 const rand = (n: number) => crypto.getRandomValues(new Uint8Array(n));
@@ -20,6 +20,45 @@ test("seed chain: released seeds verify against the anchor; later seeds stay hid
   for (const r of [0, 7, 49, 50]) assert.ok(verifySeed(seedAt(top, N, r), r, anchor));
   assert.ok(!verifySeed(seedAt(top, N, 8), 7, anchor), "seed of round 8 must not pass as round 7");
   assert.ok(!verifySeed(rand(32), 7, anchor));
+});
+
+test("seed chain: verifying many releases at once agrees with verifySeed on each, in one walk", () => {
+  const top = rand(32);
+  const N = 60;
+  const anchor = anchorOf(top, N);
+  // unsorted, with a duplicate, a seed released under the wrong round, a forged seed, and a valid seed after the bad ones
+  const items = [
+    { round: 20, seed: seedAt(top, N, 20) },
+    { round: 3, seed: seedAt(top, N, 3) },
+    { round: 7, seed: seedAt(top, N, 8) }, // round 8's seed claimed as round 7
+    { round: 20, seed: seedAt(top, N, 20) },
+    { round: 31, seed: rand(32) },
+    { round: 0, seed: seedAt(top, N, 0) },
+    { round: 45, seed: seedAt(top, N, 45) },
+    { round: 60, seed: seedAt(top, N, 60) },
+  ];
+  assert.deepEqual(verifySeedChain(anchor, items), items.map((x) => verifySeed(x.seed, x.round, anchor)));
+  assert.deepEqual(verifySeedChain(anchor, items), [true, true, false, true, false, true, true, true]);
+  assert.deepEqual(verifySeedChain(anchor, []), []);
+  assert.deepEqual(verifySeedChain(rand(32), items.slice(0, 2)), [false, false], "wrong anchor verifies nothing");
+  // resuming from a seed already proven at round 20 gives the same answers for the later rounds
+  const later = items.filter((x) => x.round > 20);
+  assert.deepEqual(verifySeedChain(seedAt(top, N, 20), later, 20), later.map((x) => verifySeed(x.seed, x.round, anchor)));
+  assert.deepEqual(verifySeedChain(seedAt(top, N, 21), later.slice(0, 1), 20), [false], "a start that is not the real round-20 seed proves nothing");
+});
+
+test("seed chain: verifying 3,000 rounds of releases costs one walk, not one walk per release", () => {
+  const top = rand(32);
+  const N = 3000;
+  const anchor = anchorOf(top, N);
+  const items: { round: number; seed: Uint8Array }[] = [];
+  let s: Uint8Array = top; // seed[N]; each hash steps one round down
+  for (let r = N; r >= 0; r--, s = k256(s)) if (r % 3 === 0) items.push({ round: r, seed: s });
+  const t = performance.now();
+  const ok = verifySeedChain(anchor, items);
+  const ms = performance.now() - t;
+  assert.equal(ok.filter(Boolean).length, items.length);
+  assert.ok(ms < 1500, `took ${ms.toFixed(0)} ms for ${items.length} releases`); // per-release verifySeed would take ~15 s
 });
 
 test("round public keys commit to a Merkle root with verifiable proofs", () => {

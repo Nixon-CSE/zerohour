@@ -1,5 +1,5 @@
 /** Chain-wide views: every exam on ZeroHourExam, every keyper and every seed release on the registry. */
-import { hexToBytes, verifySeed } from "@zerohour/hourglass";
+import { hexToBytes, verifySeedChain } from "@zerohour/hourglass";
 import { decodeEventLog, decodeFunctionData, parseAbi, type Hex } from "viem";
 import { DEPLOYMENTS, EV, blockTime, client, examAbi, keyperRecord, registryAbi, roundTime, scanLogs, type Deployment, type KeyperRecord } from "./chain";
 import { bech32ToEvm } from "./capsule";
@@ -55,7 +55,7 @@ async function oneRegistry(dep: Deployment) {
     const base = { keyper: a.keyper as Hex, registry: dep.hourglass, v: dep.v, tx: l.transactionHash!, block: l.blockNumber!, time: 0 };
     if (d.eventName === "SeedReleased") {
       const round = Number(a.round);
-      releases.push({ ...base, round, seed: a.seed, unlockAt: roundTime(k, round), verified: verifySeed(hexToBytes(a.seed), round, hexToBytes(k.anchor)) });
+      releases.push({ ...base, round, seed: a.seed, unlockAt: roundTime(k, round), verified: false });
     } else if (d.eventName === "KeyperSlashed") slashes.push({ ...base, round: Number(a.round), reporter: a.reporter, reward: a.reward, unlockAt: roundTime(k, Number(a.round)) });
   }
   // Releases sent through a QoreChain smart account leave no log that eth_getLogs returns; recover them from state.
@@ -65,8 +65,36 @@ async function oneRegistry(dep: Deployment) {
     const viaRest = await agentReleasesViaRest(k, dep, logged).catch(() => null);
     releases.push(...(viaRest ?? (await agentReleases(k, dep, logged, head).catch(() => []))));
   }
+  await verifyAll(keypers, releases);
+  // An agent release is only counted once its seed is proven (it has no EVM log the contract emitted).
+  for (let i = releases.length - 1; i >= 0; i--) if (releases[i].via === "agent" && !releases[i].verified) releases.splice(i, 1);
   await Promise.all([...releases, ...slashes].filter((r) => !r.time).map(async (r) => (r.time = await blockTime(r.block))));
   return { keypers, releases, slashes };
+}
+
+/**
+ * Re-check every release against its keyper's on-chain anchor, as the contract does: keccak^(round+1)(seed) == anchor.
+ * One walk down each keyper's chain (verifySeedChain), cut into slices of ~400 rounds of hashing with a yield to the
+ * browser between slices, so scrolling and the hourglass stay smooth even on a phone.
+ */
+const SLICE = 400;
+async function verifyAll(keypers: KeyperRecord[], releases: Release[]) {
+  for (const k of keypers) {
+    const mine = releases.filter((r) => eq(r.keyper, k.address) && eq(r.registry, k.registry)).sort((a, b) => a.round - b.round);
+    let at = { round: -1, seed: hexToBytes(k.anchor) };
+    for (let i = 0; i < mine.length; ) {
+      let j = i;
+      while (j < mine.length && (j === i || mine[j].round - at.round <= SLICE)) j++;
+      const slice = mine.slice(i, j);
+      const ok = verifySeedChain(at.seed, slice.map((r) => ({ round: r.round, seed: hexToBytes(r.seed) })), at.round);
+      slice.forEach((r, n) => {
+        r.verified = ok[n];
+        if (ok[n]) at = { round: r.round, seed: hexToBytes(r.seed) };
+      });
+      i = j;
+      await new Promise((res) => setTimeout(res, 0));
+    }
+  }
 }
 
 const REST = "https://api-testnet.qore.host";
@@ -96,9 +124,7 @@ async function agentReleasesViaRest(k: KeyperRecord, dep: Deployment, lastLogged
       const { functionName, args } = decodeFunctionData({ abi: releaseAbi, data: b64hex(m.data) });
       if (functionName !== "release" || !eq(args[0], k.address) || args[1] <= lastLogged) continue;
       const round = args[1];
-      const verified = verifySeed(hexToBytes(args[2]), round, hexToBytes(k.anchor));
-      if (!verified) continue;
-      out.push({ keyper: k.address, registry: k.registry, v: dep.v, round, seed: args[2], block: BigInt(t.height), time: Math.floor(Date.parse(t.timestamp) / 1000), via: "agent", tx: t.txhash as Hex, unlockAt: roundTime(k, round), verified });
+      out.push({ keyper: k.address, registry: k.registry, v: dep.v, round, seed: args[2], block: BigInt(t.height), time: Math.floor(Date.parse(t.timestamp) / 1000), via: "agent", tx: t.txhash as Hex, unlockAt: roundTime(k, round), verified: false });
     }
   }
   return out;
@@ -131,7 +157,7 @@ async function agentReleases(k: KeyperRecord, dep: Deployment, lastLogged: numbe
       keyper: k.address, registry: k.registry, v: dep.v, round, seed, block, time: 0, via: "agent",
       tx: ((await nativeTxAt(block, k)) ?? "") as Hex,
       unlockAt: roundTime(k, round),
-      verified: verifySeed(hexToBytes(seed), round, hexToBytes(k.anchor)),
+      verified: false, // set by verifyAll
     });
     next = await nextRoundAt(k, block - 1n);
     hi = block - 1n;
