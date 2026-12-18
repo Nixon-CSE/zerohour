@@ -147,7 +147,7 @@ The human photographed Pune-17's page on a laptop screen with an iPhone: tilted,
 | Read | Questions 8–12 transcribed exactly; the model noted that no other questions were on the page |
 | Match | 5/5 questions at similarity 1.00, plus the first printed option of each |
 | Trace | Pune-17 at posterior 1.000000 out of 1,000 centres, 10/10 observations agreeing; the best simulated centre matched 4/10 |
-| Filed | `reportLeak` [`0xf9ffec97…d95f`](https://explore.qore.network/tx/0xf9ffec970b797e001be19f2a34cefec4cde4b373c07576f575cc2ae09af2d95f), signed with the Leak Hunter's ML-DSA-87 key, confidence 99.99% on chain |
+| Filed | `reportLeak` [`0xf9ffec97…d95f`](https://explore.qore.network/tx/0xf9ffec970b797e001be19f2a34cefec4cde4b373c07576f575cc2ae09af2d95f?network=testnet), signed with the Leak Hunter's ML-DSA-87 key, confidence 99.99% on chain |
 | Evidence | Photo hash, model, session id, raw transcription and ranking, sealed with QoreSeal to the exam board: `deployments/demo/0xe54bb5d0/leak-0x3739702e.sealed.json`. Only its hash is on chain |
 
 Both leak reports and their evidence checks are visible on the
@@ -159,7 +159,7 @@ On 20 Nov a page of paper A in the setters' own question order leaked 14 minutes
 Claude read Q8–12 exactly; the code matched them to the master copy at posterior 1.000000 (10/10),
 while the closest of 1,000 centre copies matched 4/10. No centre ever holds that order, so the Leak
 Hunter accused nobody and wrote switch evidence instead. The board, not the model, made the call:
-`switchToBackup` [`0x2c4e1503…8d40`](https://explore.qore.network/tx/0x2c4e1503476777c6d55d11d431e7dc851380a7b72449f5818e519eaca2318d40),
+`switchToBackup` [`0x2c4e1503…8d40`](https://explore.qore.network/tx/0x2c4e1503476777c6d55d11d431e7dc851380a7b72449f5818e519eaca2318d40?network=testnet),
 whose on-chain reason is the keccak256 of the published evidence file. Backup paper B opened at its
 own bell and both centres decrypted it. The
 [exam page](https://zerohour-exam.vercel.app/exam/?id=0x4c518322756d385729bea2e801f332b1b2aba2a7e100d7bc65f71585faae889a)

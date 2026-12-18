@@ -25,7 +25,8 @@ export const CURRENT = DEPLOYMENTS[0];
 /** The current contracts (links in the footer, the live clock). */
 export const ADDR = { hourglass: CURRENT.hourglass, exam: CURRENT.exam };
 export const deploymentOf = (exam: string) => DEPLOYMENTS.find((d) => d.exam.toLowerCase() === exam.toLowerCase());
-// explore.qore.network serves /tx/<hash> and /address/<addr>; switch its network selector to Testnet.
+// explore.qore.network serves /tx/<hash> and /address/<addr>. It opens on Mainnet by default (since Dec 2026), so every
+// link carries ?network=testnet, the explorer's own parameter, to land on the testnet record.
 export const EXPLORER = "https://explore.qore.network";
 
 /**
@@ -165,5 +166,5 @@ export function blockTime(n: bigint): Promise<number> {
 }
 
 export const short = (h: string, n = 6) => (h.length <= 2 * n + 2 ? h : `${h.slice(0, n + 2)}…${h.slice(-n)}`);
-export const txUrl = (h: string) => `${EXPLORER}/tx/${h}`;
-export const addrUrl = (a: string) => `${EXPLORER}/address/${a}`;
+export const txUrl = (h: string) => `${EXPLORER}/tx/${h}?network=testnet`;
+export const addrUrl = (a: string) => `${EXPLORER}/address/${a}?network=testnet`;

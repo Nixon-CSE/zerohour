@@ -12,7 +12,7 @@ import { Bubbles, Hash, hms, LoadError, span, useAsync, useChainNow, utc, Verdic
 import { eq, loadExam, publicFile, publicText, sealedFor, verifyFairness, type ExamView, type TimelineEntry } from "@/lib/exam";
 
 const describe = (t: TimelineEntry, v: ExamView) => {
-  const k = (a: string) => `K${v.onchain.keypers.findIndex((x) => eq(x, a)) + 1}`;
+  const k = keyperLabel; // the same name the bubbles and every other page use (position in the exam's list is not a name)
   const c = (a: string) => centreLabel(v.centres.find((x) => eq(x.address, a))?.name ?? a);
   switch (t.kind) {
     case "created": return `Board created the exam: rounds ${t.args.roundA} (paper A) and ${t.args.roundB} (backup B), ${t.args.threshold} of ${t.args.keypers.length} keypers`;
